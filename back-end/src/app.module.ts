@@ -2,6 +2,7 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { MongooseModule } from '@nestjs/mongoose';
+import { ColaboradoresModule } from './colaboradores/colaboradores.module';
 
 @Module({
   imports: [
@@ -16,6 +17,8 @@ import { MongooseModule } from '@nestjs/mongoose';
         uri: config.get<string>('MONGODB_URI'),
       }),
     }),
+
+    ColaboradoresModule,
 
     // Cada módulo de SICEN (colaboradores, centros-educativos, formularios, censos...)
     // se agrega aquí automáticamente al generarlo con: nest g resource <nombre> --no-spec
