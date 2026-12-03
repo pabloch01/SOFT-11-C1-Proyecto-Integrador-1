@@ -76,26 +76,28 @@ SOFT-11-C1-Proyecto-Integrador-1/
 │       ├── api.js             Dirección de la API, sesión y peticiones compartidas
 │       ├── validaciones.js    Validaciones y mensajes compartidos
 │       └── ...                Un archivo por pantalla
-└── back-end/                  API REST con NestJS
-    ├── src/
-    │   ├── auth/              Inicio de sesión y perfil
-    │   ├── colaboradores/
-    │   ├── centros-educativos/
-    │   ├── formularios/
-    │   ├── censos/
-    │   ├── respuestas-censo/
-    │   ├── common/            Guards (token y rol), decoradores y validadores
-    │   ├── seeders/           Datos iniciales
-    │   ├── app.module.ts
-    │   └── main.ts
-    ├── .env.example           Plantilla de las variables de entorno
-    ├── pruebas.http           Peticiones de prueba
-    └── package.json
+├── back-end/                  API REST con NestJS
+│   ├── src/
+│   │   ├── auth/              Inicio de sesión y perfil
+│   │   ├── colaboradores/
+│   │   ├── centros-educativos/
+│   │   ├── formularios/
+│   │   ├── censos/
+│   │   ├── respuestas-censo/
+│   │   ├── common/            Guards (token y rol), decoradores y validadores
+│   │   ├── seeders/           Datos iniciales
+│   │   ├── app.module.ts
+│   │   └── main.ts
+│   ├── .env.example           Plantilla de las variables de entorno
+│   ├── pruebas.http           Peticiones de prueba
+│   └── package.json
+├── documentacion/             ERS, Especificación de diseño, matriz de trazabilidad y diagramas
+└── README.md
 ```
 
 Cada recurso de `src/` tiene su controlador, servicio, módulo, `dto/` y `schemas/`.
 
-**Ramas:** `feature` contiene el código (front-end y back-end), `docs` la documentación del proyecto y `main` recibe la versión final.
+**Ramas:** `main` contiene la versión estable del sistema y de la documentación. `feature` mantiene una copia de esa versión; las correcciones se hacen en `feature` y luego se integran a `main` mediante un merge.
 
 ---
 
@@ -112,12 +114,11 @@ Cada recurso de `src/` tiene su controlador, servicio, módulo, `dto/` y `schema
 
 ## Instalación y configuración
 
-### 1. Clonar el repositorio y cambiar a la rama del código
+### 1. Clonar el repositorio
 
 ```bash
 git clone https://github.com/pabloch01/SOFT-11-C1-Proyecto-Integrador-1.git
 cd SOFT-11-C1-Proyecto-Integrador-1
-git checkout feature
 ```
 
 ### 2. Instalar las dependencias del back-end
@@ -283,7 +284,7 @@ Códigos de respuesta: 200 consulta o actualización correcta · 201 creado · 4
 
 ## Documentación del proyecto
 
-La rama `docs` contiene la documentación del proyecto:
+La carpeta `documentacion/` contiene la documentación del proyecto en formato PDF:
 
 - Especificación de requerimientos de software (ERS).
 - Especificación de diseño de software (arquitectura, base de datos, API y tecnologías).
