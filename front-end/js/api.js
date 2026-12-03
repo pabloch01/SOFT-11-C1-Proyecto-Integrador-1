@@ -124,7 +124,51 @@ function mostrarSesionVencida(mensaje) {
 }
 
 
-// 4. Enlace "Cerrar sesión" (en las pantallas que lo tienen con este id)
+// 4. Peticiones con el token
+// Las usan las pantallas que hacen varias consultas, para no repetir el mismo fetch en cada una.
+
+// GET con el token. Devuelve los datos, o null si hubo un error (ya mostrado al usuario).
+async function pedirAlServidor(ruta) {
+    try {
+        const respuesta = await fetch(API_URL + ruta, { headers: crearEncabezados(false) });
+        const resultado = await respuesta.json();
+
+        if (respuesta.ok === false) {
+            mostrarErrorServidor(resultado);
+            return null;
+        }
+        return resultado;
+
+    } catch (error) {
+        mostrarErrorConexion();
+        return null;
+    }
+}
+
+// POST o PATCH con el token. Devuelve los datos, o null si hubo un error (ya mostrado al usuario).
+async function enviarAlServidor(metodo, ruta, datos) {
+    try {
+        const respuesta = await fetch(API_URL + ruta, {
+            method: metodo,
+            headers: crearEncabezados(true),
+            body: JSON.stringify(datos)
+        });
+        const resultado = await respuesta.json();
+
+        if (respuesta.ok === false) {
+            mostrarErrorServidor(resultado);
+            return null;
+        }
+        return resultado;
+
+    } catch (error) {
+        mostrarErrorConexion();
+        return null;
+    }
+}
+
+
+// 5. Enlace "Cerrar sesión" (en las pantallas que lo tienen con este id)
 const enlaceCerrarSesion = document.getElementById("enlaceCerrarSesion");
 if (enlaceCerrarSesion !== null) {
     enlaceCerrarSesion.addEventListener("click", function (evento) {
@@ -134,7 +178,7 @@ if (enlaceCerrarSesion !== null) {
 }
 
 
-// 5. Botón "Atrás" del navegador
+// 6. Botón "Atrás" del navegador
 // Al volver con "Atrás", el navegador puede mostrar la página guardada en memoria
 // sin ejecutar otra vez el JavaScript (y sin revisar la sesión). evento.persisted
 // indica ese caso: se recarga la página para que vuelva a revisar la sesión.

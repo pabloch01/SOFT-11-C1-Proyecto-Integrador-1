@@ -156,47 +156,7 @@ function mostrarCensos() {
 }
 
 
-// 5. Peticiones al servidor
-
-// GET genérico con el token. Devuelve los datos, o null si hubo un error (ya mostrado al usuario).
-async function pedirAlServidor(ruta) {
-    try {
-        const respuesta = await fetch(API_URL + ruta, { headers: crearEncabezados(false) });
-        const resultado = await respuesta.json();
-
-        if (respuesta.ok === false) {
-            mostrarErrorServidor(resultado);
-            return null;
-        }
-        return resultado;
-
-    } catch (error) {
-        mostrarErrorConexion();
-        return null;
-    }
-}
-
-// POST o PATCH con el token. Devuelve los datos, o null si hubo un error (ya mostrado al usuario).
-async function enviarAlServidor(metodo, ruta, datos) {
-    try {
-        const respuesta = await fetch(API_URL + ruta, {
-            method: metodo,
-            headers: crearEncabezados(true),
-            body: JSON.stringify(datos)
-        });
-        const resultado = await respuesta.json();
-
-        if (respuesta.ok === false) {
-            mostrarErrorServidor(resultado);
-            return null;
-        }
-        return resultado;
-
-    } catch (error) {
-        mostrarErrorConexion();
-        return null;
-    }
-}
+// 5. Lista de censos (pedirAlServidor y enviarAlServidor vienen de api.js)
 
 // Pide la lista de censos y la muestra
 async function cargarCensos() {
