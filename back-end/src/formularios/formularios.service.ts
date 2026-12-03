@@ -19,9 +19,9 @@ export class FormulariosService {
     @InjectModel(Censo.name) private readonly censoModel: Model<Censo>,
   ) {}
 
-  // RF-001 y RF-005: listar los formularios, con filtros opcionales (GET /formularios?estado=&oferta=)
-  // Sin las preguntas: la lista solo necesita los datos generales (las preguntas se piden por id)
-  listar({ estado, oferta }: ListarFormulariosDto) {
+  // RF-001, RF-002 y RF-005: listar los formularios, con filtros opcionales (GET /formularios?estado=&oferta=)
+  // Sin las preguntas (se piden por id): solo su cantidad, y si el formulario ya está en un censo
+  async listar({ estado, oferta }: ListarFormulariosDto) {
     const filtro: Record<string, string> = {};
     if (estado) {
       filtro.estado = estado;
@@ -29,17 +29,24 @@ export class FormulariosService {
     if (oferta) {
       filtro.ofertasAplicables = oferta;           // busca la oferta dentro del arreglo
     }
-    return this.formularioModel.find(filtro).select('-preguntas').sort({ nombre: 1 });
+    const formularios = await this.formularioModel.find(filtro).sort({ nombre: 1 });
+    const enUso = await this.idsEnUso();
+
+    return formularios.map((formulario) => {
+      const { preguntas, ...datos } = formulario.toObject();
+      return { ...datos, cantidadPreguntas: preguntas.length, enUso: enUso.includes(String(formulario._id)) };
+    });
   }
 
   // RF-001 y RF-002: un formulario con sus preguntas (GET /formularios/:id)
+  // enUso indica si ya está en un censo (entonces solo se pueden cambiar su nombre y su descripción)
   async buscarPorId(id: string) {
     this.validarId(id);
     const formulario = await this.formularioModel.findById(id);
     if (!formulario) {
       throw new NotFoundException('Formulario no encontrado.');
     }
-    return formulario;
+    return { ...formulario.toObject(), enUso: await this.estaEnCenso(id) };
   }
 
   // RF-001 y RF-003: crear un formulario con sus preguntas (POST /formularios)
@@ -83,7 +90,7 @@ export class FormulariosService {
     }
 
     await this.guardar(formulario);
-    return formulario;
+    return this.buscarPorId(id);
   }
 
   // RF-002: eliminar un formulario (DELETE /formularios/:id)
@@ -97,6 +104,12 @@ export class FormulariosService {
       throw new NotFoundException('Formulario no encontrado.');
     }
     return { mensaje: `Se eliminó el formulario "${formulario.nombre}".` };
+  }
+
+  // _id de todos los formularios incluidos en algún censo (sin repetir)
+  private async idsEnUso() {
+    const ids = await this.censoModel.distinct('formularios');
+    return ids.map((id) => String(id));
   }
 
   // true si algún censo incluye este formulario
