@@ -1,8 +1,9 @@
 // Seeder: carga los datos iniciales en MongoDB Atlas (RF-015).
 // Se ejecuta aparte del servidor, con: npm run seed
-// Carga los centros educativos y el primer administrador general.
-// Se puede correr varias veces sin duplicar: cada centro se busca por su código presupuestario
-// y cada administrador por su correo; se actualiza y solo se crea si no existe. Así su _id no cambia.
+// Carga los centros educativos, el primer administrador general y los formularios plantilla.
+// Se puede correr varias veces sin duplicar: cada centro se busca por su código presupuestario,
+// cada administrador por su correo y cada formulario por su nombre. Los centros y administradores
+// se actualizan; los formularios solo se crean si no existen. Así ningún _id cambia.
 import { NestFactory } from '@nestjs/core';
 import { getModelToken } from '@nestjs/mongoose';
 import { setServers } from 'node:dns/promises';
@@ -12,6 +13,8 @@ import { CentroEducativo } from '../centros-educativos/schemas/centro-educativo.
 import { CENTROS_EDUCATIVOS } from './datos/centros-educativos';
 import { Colaborador } from '../colaboradores/schemas/colaborador.schema';
 import { ADMINISTRADORES } from './datos/administradores';
+import { Formulario } from '../formularios/schemas/formulario.schema';
+import { FORMULARIOS } from './datos/formularios';
 
 async function sembrar() {
   setServers(['1.1.1.1', '8.8.8.8']);      // igual que en main.ts, para encontrar Atlas
@@ -32,13 +35,30 @@ async function sembrar() {
 
   // Primer administrador general
   const colaboradorModel = app.get<Model<Colaborador>>(getModelToken(Colaborador.name));
+  const administradoresListos: string[] = [];
   for (const administrador of ADMINISTRADORES) {
-    await colaboradorModel.findOneAndUpdate({ correo: administrador.correo }, administrador, {
+    const guardado = await colaboradorModel.findOneAndUpdate({ correo: administrador.correo }, administrador, {
       upsert: true,
       runValidators: true,
+      returnDocument: 'after',     // devuelve el documento ya guardado (para usar su _id)
     });
+    administradoresListos.push(guardado._id.toString());
     console.log(`Administrador general listo: ${administrador.correo}`);
   }
+
+  // Formularios plantilla, creados por el primer administrador.
+  // Solo se crean si no existen: no se actualizan, para que sus preguntas conserven su _id
+  // (las respuestas de los censos guardarán el _id de cada pregunta).
+  const formularioModel = app.get<Model<Formulario>>(getModelToken(Formulario.name));
+  let formulariosNuevos = 0;
+  for (const formulario of FORMULARIOS) {
+    const existe = await formularioModel.exists({ nombre: formulario.nombre });
+    if (!existe) {
+      await formularioModel.create({ ...formulario, creadoPor: administradoresListos[0] });
+      formulariosNuevos++;
+    }
+  }
+  console.log(`Formularios plantilla nuevos: ${formulariosNuevos} de ${FORMULARIOS.length}.`);
   await app.close();
 }
 
