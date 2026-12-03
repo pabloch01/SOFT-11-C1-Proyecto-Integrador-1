@@ -1,0 +1,120 @@
+### Pruebas de la API de SICEN
+### Se ejecutan desde VS Code con la extensión REST Client
+### (clic en "Send Request" sobre cada petición) o se copian a Thunder Client / Postman.
+### Antes de probar: npm run start:dev
+
+@url = http://localhost:3000
+
+### Colaboradores (RF-004, RF-008)
+
+### 1. Registrar un técnico (201)
+POST {{url}}/colaboradores
+Content-Type: application/json
+
+{
+  "nombre": "Carlos Mora Solís",
+  "correo": "carlos.mora@mep.go.cr",
+  "rol": "tecnico",
+  "contrasena": "Temporal2026",
+  "zonas": ["Alajuela", "Heredia"]
+}
+
+### 2. Registrar un administrador general: sin contraseña, entra con el sistema del MEP (201)
+POST {{url}}/colaboradores
+Content-Type: application/json
+
+{
+  "nombre": "José Pablo Solano",
+  "correo": "jose.solano@mep.go.cr",
+  "rol": "administrador_general"
+}
+
+### 3. Error esperado (409): correo repetido
+POST {{url}}/colaboradores
+Content-Type: application/json
+
+{
+  "nombre": "Carlos Mora Solís",
+  "correo": "carlos.mora@mep.go.cr",
+  "rol": "tecnico",
+  "contrasena": "Temporal2026",
+  "zonas": ["Cartago"]
+}
+
+### 4. Error esperado (400): técnico sin zonas y con contraseña débil
+POST {{url}}/colaboradores
+Content-Type: application/json
+
+{
+  "nombre": "Ana Lucía Vargas",
+  "correo": "ana.vargas@mep.go.cr",
+  "rol": "tecnico",
+  "contrasena": "abc"
+}
+
+### 5. Error esperado (400): administrador con correo que no es @mep.go.cr
+POST {{url}}/colaboradores
+Content-Type: application/json
+
+{
+  "nombre": "Laura Jiménez",
+  "correo": "laura@gmail.com",
+  "rol": "administrador_general"
+}
+
+### 6. Error esperado (400): nombre con números y un campo que no existe en el DTO
+POST {{url}}/colaboradores
+Content-Type: application/json
+
+{
+  "nombre": "Ana123",
+  "correo": "ana@correo.com",
+  "rol": "tecnico",
+  "contrasena": "Temporal2026",
+  "zonas": ["Limón"],
+  "telefono": "8888-8888"
+}
+
+### 7. Listar todos los colaboradores (200)
+GET {{url}}/colaboradores
+
+### 8. Listar solo los técnicos (200)
+GET {{url}}/colaboradores?rol=tecnico
+
+### 9. Error esperado (400): rol inexistente en el filtro
+GET {{url}}/colaboradores?rol=supervisor
+
+### 10. Actualizar las zonas de un técnico (200)
+### Reemplace <id> por el _id de Carlos que devolvió la petición 1 o la 7
+PATCH {{url}}/colaboradores/<id>
+Content-Type: application/json
+
+{
+  "zonas": ["Alajuela", "Heredia", "Guanacaste"]
+}
+
+### 11. Error esperado (400): el administrador pasa a técnico sin contraseña temporal
+### Reemplace <id> por el _id de José Pablo (petición 2)
+PATCH {{url}}/colaboradores/<id>
+Content-Type: application/json
+
+{
+  "rol": "tecnico",
+  "zonas": ["San José"]
+}
+
+### 12. Error esperado (400): identificador inválido
+PATCH {{url}}/colaboradores/123
+Content-Type: application/json
+
+{
+  "nombre": "Carlos Mora"
+}
+
+### 13. Error esperado (404): identificador con formato válido que no existe
+PATCH {{url}}/colaboradores/6650a1b2c3d4e5f6a7b8c9d0
+Content-Type: application/json
+
+{
+  "nombre": "Carlos Mora"
+}

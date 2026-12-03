@@ -1,9 +1,8 @@
 // DTO para registrar un colaborador (POST /colaboradores).
 // Sus reglas son las mismas del formulario de colaborador-listar.js.
-import {
-  ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsEmail, IsIn, IsMongoId, IsString, Matches, ValidateIf,
-} from 'class-validator';
+import { ArrayMinSize, IsArray, IsEmail, IsIn, IsMongoId, IsString, Matches, ValidateIf } from 'class-validator';
 import { MAXIMO_CENTROS_DIRECTOR, PROVINCIAS, ROLES } from '../schemas/colaborador.schema';
+import { MaximoElementos, SinRepetidos } from '../../common/validadores';
 
 export class CrearColaboradorDto {
   @IsString()
@@ -26,23 +25,24 @@ export class CrearColaboradorDto {
   })
   contrasena?: string;
 
-  // Zonas: solo para técnico
+  // Zonas: solo para técnico.
+  // class-validator revisa los decoradores de ABAJO hacia ARRIBA: así se ordenan los mensajes.
   @ValidateIf((datos: CrearColaboradorDto) => datos.rol === 'tecnico')
   @IsArray({ message: 'Las zonas deben enviarse como una lista.' })
-  @ArrayMinSize(1, { message: 'Marque al menos una provincia para el técnico.' })
-  @ArrayUnique({ message: 'Hay provincias repetidas.' })
+  @SinRepetidos({ message: 'Hay provincias repetidas.' })
   @IsIn(PROVINCIAS, { each: true, message: `Cada zona debe ser una de las provincias: ${PROVINCIAS.join(', ')}.` })
+  @ArrayMinSize(1, { message: 'Marque al menos una provincia para el técnico.' })
   zonas?: string[];
 
-  // Centros: solo para director, de 1 a 3
+  // Centros: solo para director, de 1 a 3 (mismo orden de mensajes que las zonas)
   @ValidateIf((datos: CrearColaboradorDto) => datos.rol === 'director')
   @IsArray({ message: 'Los centros deben enviarse como una lista.' })
-  @ArrayMinSize(1, { message: 'Marque al menos un centro educativo para el director.' })
-  @ArrayMaxSize(MAXIMO_CENTROS_DIRECTOR, {
+  @SinRepetidos({ message: 'Hay centros repetidos.' })
+  @MaximoElementos(MAXIMO_CENTROS_DIRECTOR, {
     message: `Un director puede tener como máximo ${MAXIMO_CENTROS_DIRECTOR} centros.`,
   })
-  @ArrayUnique({ message: 'Hay centros repetidos.' })
   @IsMongoId({ each: true, message: 'Cada centro debe ser un identificador válido.' })
+  @ArrayMinSize(1, { message: 'Marque al menos un centro educativo para el director.' })
   centrosAsignados?: string[];
 }
 
