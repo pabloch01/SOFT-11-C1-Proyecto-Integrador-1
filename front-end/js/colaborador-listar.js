@@ -3,7 +3,8 @@
 //   Técnico → provincias (RF-008)
 //   Director → de 1 a 3 centros educativos (RF-014)
 //   Administrador general → sin asignación; correo @mep.go.cr (RF-016)
-// Los colaboradores se leen, registran y modifican en el servidor (API_URL viene de api.js)
+// Los colaboradores se leen, registran y modifican en el servidor (API_URL viene de api.js).
+// Solo el administrador general puede usar esta pantalla: cada petición lleva su token.
 
 
 // 1. Selección de elementos del DOM
@@ -180,7 +181,7 @@ function mostrarMensajeTabla(texto) {
 // Devuelve true si se cargaron y false si no hubo conexión o el servidor los rechazó.
 async function cargarCentros() {
     try {
-        const respuesta = await fetch(API_URL + "/centros-educativos");
+        const respuesta = await fetch(API_URL + "/centros-educativos", { headers: crearEncabezados(false) });
         const resultado = await respuesta.json();
 
         if (respuesta.ok === false) {
@@ -208,7 +209,7 @@ async function cargarColaboradores() {
     mostrarMensajeTabla("Cargando colaboradores...");
 
     try {
-        const respuesta = await fetch(url);
+        const respuesta = await fetch(url, { headers: crearEncabezados(false) });
         const resultado = await respuesta.json();
 
         if (respuesta.ok === false) {
@@ -598,7 +599,7 @@ async function guardarColaborador(evento) {
     try {
         const respuesta = await fetch(url, {
             method: metodo,
-            headers: { "Content-Type": "application/json" },
+            headers: crearEncabezados(true),
             body: JSON.stringify(datos)
         });
         const resultado = await respuesta.json();
@@ -652,6 +653,10 @@ formColaborador.addEventListener("change", revalidar);
 
 // 10. Estado inicial: se piden los centros y la lista al servidor y se muestra el primer colaborador
 async function iniciar() {
+    if (verificarSesion(["administrador_general"]) === false) {
+        return;                              // sin sesión de administrador: vuelve al inicio
+    }
+
     // Primero los centros: la tabla los necesita para mostrar sus nombres.
     // Si fallan, no se pide la lista (así no salen dos mensajes de error seguidos).
     let cargo = await cargarCentros();
