@@ -62,7 +62,7 @@
                             </a>
                         </li>
                         <li>
-                            <a href="index.html">
+                            <a href="index.html" id="enlaceCerrarSesion">
                                 <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Cerrar sesión
                             </a>
                         </li>
@@ -93,10 +93,11 @@
 
                 <div class="datos-usuario">
                     <div>
-                        <p class="nombre-usuario">Carlos Mora Solís</p>
-                        <p class="detalle-usuario">Técnico de la DAE — Alajuela y Heredia</p>
+                        <!--  JavaScript muestra aquí el nombre y las provincias del técnico de la sesión -->
+                        <p class="nombre-usuario" id="nombreUsuario"></p>
+                        <p class="detalle-usuario" id="detalleUsuario"></p>
                     </div>
-                    <span class="avatar-iniciales" aria-hidden="true">CM</span>
+                    <span class="avatar-iniciales" aria-hidden="true" id="inicialesUsuario"></span>
                 </div>
             </header>
 
@@ -227,7 +228,7 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
     <script src="js/validaciones.js"></script>
-    <script src="js/datos-ejemplo.js"></script>
+    <script src="js/api.js"></script>
     <script src="js/dashboard-tecnico.js"></script>
 </body>
 

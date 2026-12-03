@@ -1,9 +1,15 @@
 // Vista del Técnico de la DAE (RF-008, RF-010, RF-011 y RF-013)
 // El técnico solo ve los centros de las provincias que le asignaron. Revisa los formularios
 // remitidos y los acepta o los devuelve al centro con un motivo de corrección.
+// API_URL, la sesión, las peticiones y obtenerIniciales vienen de api.js. Solo para técnicos.
 
 
 // 1. Selección de elementos del DOM
+
+// Encabezado
+const textoNombreUsuario = document.getElementById("nombreUsuario");
+const textoDetalleUsuario = document.getElementById("detalleUsuario");
+const textoInicialesUsuario = document.getElementById("inicialesUsuario");
 
 // Filtros y tabla
 const selectFiltroEstado = document.getElementById("filtroEstado");
@@ -29,101 +35,21 @@ const textoZonas = document.getElementById("textoZonas");
 const listaCentros = document.getElementById("listaCentros");
 
 
-// 2. Datos de ejemplo (más adelante vendrán del servidor)
-const MINIMO_MOTIVO = 20;
+// 2. Datos (vienen del servidor)
+const MINIMO_MOTIVO = 20;      // igual que en el servidor (de 20 a 500 caracteres)
 
-// Provincias asignadas a este técnico por la Jefatura (RF-008)
-const zonasTecnico = ["Alajuela", "Heredia"];
+// El técnico solo trabaja con formularios que el director ya remitió
+const ESTADOS_REMITIDOS = ["en_revision", "en_subsane", "aceptado"];
 
-// Todos los centros del sistema vienen de datos-ejemplo.js; el técnico solo verá los de sus provincias
-const todosLosCentros = centrosEjemplo;
-
-const formulariosRemitidos = [
-    {
-        id: 1, idCentro: 7, idCenso: 1, idFormulario: 1, estado: "en_revision",
-        fechaRemision: "2026-10-20", director: "Dir. Juan Carlos Pérez",
-        respuestas: [
-            ["Cantidad total de estudiantes matriculados al inicio del ciclo lectivo", "480 estudiantes"],
-            ["Niveles educativos que se imparten actualmente en el centro", "Preescolar, I y II Ciclo (Primaria)"],
-            ["¿El centro educativo cuenta con acceso a internet en funcionamiento?", "Sí, acceso total institucional"],
-            ["Observaciones adicionales", "Conexión por fibra óptica del MEP."]
-        ]
-    },
-    {
-        id: 2, idCentro: 3, idCenso: 2, idFormulario: 3, estado: "en_subsane",
-        fechaRemision: "2026-10-18", director: "Dir. Laura Jiménez",
-        respuestas: [
-            ["Estado general de las aulas", "Regular"],
-            ["Espacios con los que cuenta el centro", "Comedor, Biblioteca"],
-            ["Condiciones de infraestructura", "Se requiere reparar el techo del pabellón B."]
-        ]
-    },
-    {
-        id: 3, idCentro: 9, idCenso: 1, idFormulario: 7, estado: "aceptado",
-        fechaRemision: "2026-10-15", director: "Dir. Ricardo Solís",
-        respuestas: [
-            ["Cantidad total de estudiantes matriculados al inicio del ciclo lectivo", "212 estudiantes"],
-            ["Niveles educativos que se imparten actualmente en el centro", "Educación de adultos"],
-            ["¿El centro educativo cuenta con acceso a internet en funcionamiento?", "Sí, acceso parcial"]
-        ]
-    },
-    {
-        id: 4, idCentro: 8, idCenso: 3, idFormulario: 4, estado: "en_revision",
-        fechaRemision: "2026-10-22", director: "Dir. Andrea Vargas",
-        respuestas: [
-            ["Cantidad de computadoras en funcionamiento", "64"],
-            ["¿Cuenta con laboratorio de cómputo?", "Sí"],
-            ["Observaciones adicionales", "Diez equipos requieren mantenimiento."]
-        ]
-    },
-    {
-        id: 5, idCentro: 1, idCenso: 1, idFormulario: 2, estado: "en_revision",
-        fechaRemision: "2026-10-21", director: "Dir. Pablo Castro",
-        respuestas: [["Cantidad total de estudiantes matriculados al inicio del ciclo lectivo", "1250 estudiantes"]]
-    }
-];
-
-let centrosDelTecnico = [];
-let formularioActual = null;
+let zonasTecnico = [];          // provincias del técnico (GET /auth/perfil)
+let centrosDelTecnico = [];     // centros de esas provincias (GET /centros-educativos/asignados)
+let formulariosRemitidos = [];  // GET /respuestas-censo, sin los que todavía no se remiten
+let formularioActual = null;    // formulario completo en revisión (GET /respuestas-censo/:id)
 
 
-// 3. Datos de cada formulario remitido
-// Toma el nombre del censo y del formulario desde datos-ejemplo.js para que coincidan
-// con lo que ven el administrador y el director
-function completarDatosFormularios() {
-    for (const formulario of formulariosRemitidos) {
-        formulario.censo = buscarPorId(censosEjemplo, formulario.idCenso).nombre;
-        formulario.formulario = buscarPorId(formulariosEjemplo, formulario.idFormulario).nombre;
-    }
-}
-
-
-// 3.1 Centros de las zonas asignadas (RF-008)
-// filter() devuelve solo los centros cuya provincia está en las zonas del técnico
-function obtenerCentrosDelTecnico() {
-    return todosLosCentros.filter(function (centro) {
-        return zonasTecnico.includes(centro.provincia);
-    });
-}
-
-function buscarCentro(id) {
-    for (const centro of centrosDelTecnico) {
-        if (centro.id === id) {
-            return centro;
-        }
-    }
-    return null;
-}
-
-// Formularios que el técnico puede ver: solo los de sus centros
-function obtenerFormulariosVisibles() {
-    return formulariosRemitidos.filter(function (formulario) {
-        return buscarCentro(formulario.idCentro) !== null;
-    });
-}
-
+// 3. Centros de las zonas asignadas (RF-008)
 function mostrarCentrosAsignados() {
-    textoZonas.textContent = "Provincias asignadas: " + zonasTecnico.join(" y ") +
+    textoZonas.textContent = "Provincias asignadas: " + zonasTecnico.join(", ") +
         ". Solo se muestran los centros educativos de estas provincias.";
 
     listaCentros.innerHTML = "";
@@ -136,9 +62,16 @@ function mostrarCentrosAsignados() {
 
         const ubicacion = document.createElement("span");
         ubicacion.className = "texto-secundario small";
-        ubicacion.textContent = centro.provincia + ", " + centro.canton;
+        ubicacion.textContent = centro.direccion.provincia + ", " + centro.direccion.canton;
 
         item.append(nombre, ubicacion);
+        listaCentros.appendChild(item);
+    }
+
+    if (centrosDelTecnico.length === 0) {
+        const item = document.createElement("li");
+        item.className = "texto-secundario";
+        item.textContent = "No hay centros educativos registrados en sus provincias.";
         listaCentros.appendChild(item);
     }
 }
@@ -148,34 +81,32 @@ function mostrarCentrosAsignados() {
 function llenarFiltros() {
     for (const centro of centrosDelTecnico) {
         const opcion = document.createElement("option");
-        opcion.value = centro.id;
+        opcion.value = centro._id;
         opcion.textContent = centro.nombre;
         selectFiltroCentro.appendChild(opcion);
     }
 
-    // Censos sin repetir
-    const censos = [];
-    for (const formulario of obtenerFormulariosVisibles()) {
-        if (censos.includes(formulario.censo) === false) {
-            censos.push(formulario.censo);
+    // Censos sin repetir, a partir de los formularios remitidos
+    const idsCensos = [];
+    for (const formulario of formulariosRemitidos) {
+        if (idsCensos.includes(formulario.censo._id) === false) {
+            idsCensos.push(formulario.censo._id);
+
+            const opcion = document.createElement("option");
+            opcion.value = formulario.censo._id;
+            opcion.textContent = formulario.censo.nombre;
+            selectFiltroCenso.appendChild(opcion);
         }
-    }
-    for (const censo of censos) {
-        const opcion = document.createElement("option");
-        opcion.value = censo;
-        opcion.textContent = censo;
-        selectFiltroCenso.appendChild(opcion);
     }
 }
 
 function cumpleFiltros(formulario) {
-    const centro = buscarCentro(formulario.idCentro);
     const textoBuscado = inputBuscarCentro.value.trim().toLowerCase();
 
     const cumpleEstado = selectFiltroEstado.value === "" || formulario.estado === selectFiltroEstado.value;
-    const cumpleCentro = selectFiltroCentro.value === "" || formulario.idCentro === Number(selectFiltroCentro.value);
-    const cumpleCenso = selectFiltroCenso.value === "" || formulario.censo === selectFiltroCenso.value;
-    const cumpleTexto = centro.nombre.toLowerCase().includes(textoBuscado);
+    const cumpleCentro = selectFiltroCentro.value === "" || formulario.centroEducativo._id === selectFiltroCentro.value;
+    const cumpleCenso = selectFiltroCenso.value === "" || formulario.censo._id === selectFiltroCenso.value;
+    const cumpleTexto = formulario.centroEducativo.nombre.toLowerCase().includes(textoBuscado);
 
     return cumpleEstado && cumpleCentro && cumpleCenso && cumpleTexto;
 }
@@ -183,27 +114,26 @@ function cumpleFiltros(formulario) {
 
 // 5. Tabla de formularios (elementos creados con JS)
 function crearFilaFormulario(formulario) {
-    const centro = buscarCentro(formulario.idCentro);
     const fila = document.createElement("tr");
-    if (formularioActual !== null && formulario.id === formularioActual.id) {
+    if (formularioActual !== null && formulario._id === formularioActual._id) {
         fila.classList.add("fila-seleccionada");
     }
 
     const celdaCentro = document.createElement("th");
     celdaCentro.scope = "row";
-    celdaCentro.textContent = centro.nombre;
+    celdaCentro.textContent = formulario.centroEducativo.nombre;
 
     const celdaCenso = document.createElement("td");
-    celdaCenso.textContent = formulario.censo;
+    celdaCenso.textContent = formulario.censo.nombre;
 
     const celdaFormulario = document.createElement("td");
-    celdaFormulario.textContent = formulario.formulario;
+    celdaFormulario.textContent = formulario.formulario.nombre;
 
     const celdaEstado = document.createElement("td");
     celdaEstado.appendChild(crearBadgeEstado(formulario.estado));
 
     const celdaFecha = document.createElement("td");
-    celdaFecha.textContent = formatearFecha(formulario.fechaRemision);
+    celdaFecha.textContent = formatearFecha(formulario.fechaEnvio.slice(0, 10));
 
     const celdaAccion = document.createElement("td");
     celdaAccion.className = "text-end";
@@ -211,9 +141,9 @@ function crearFilaFormulario(formulario) {
     btnRevisar.type = "button";
     btnRevisar.className = "btn btn-sm btn-outline-primary";
     btnRevisar.textContent = "Revisar";
-    btnRevisar.setAttribute("aria-label", "Revisar formulario de " + centro.nombre);
+    btnRevisar.setAttribute("aria-label", "Revisar formulario de " + formulario.centroEducativo.nombre);
     btnRevisar.addEventListener("click", function () {
-        cargarRevision(formulario, true);
+        cargarRevision(formulario._id, true);
     });
     celdaAccion.appendChild(btnRevisar);
 
@@ -221,71 +151,116 @@ function crearFilaFormulario(formulario) {
     return fila;
 }
 
+// Muestra un mensaje en la tabla (sin formularios, sin resultados o error)
+function mostrarMensajeTabla(texto) {
+    cuerpoTablaRevision.innerHTML = "";
+    const fila = document.createElement("tr");
+    const celda = document.createElement("td");
+    celda.colSpan = 6;
+    celda.className = "text-center texto-secundario";
+    celda.textContent = texto;
+    fila.appendChild(celda);
+    cuerpoTablaRevision.appendChild(fila);
+}
+
 function mostrarFormularios() {
-    const visibles = obtenerFormulariosVisibles();
     let cantidadMostrada = 0;
 
     cuerpoTablaRevision.innerHTML = "";
 
-    for (const formulario of visibles) {
+    for (const formulario of formulariosRemitidos) {
         if (cumpleFiltros(formulario)) {
             cuerpoTablaRevision.appendChild(crearFilaFormulario(formulario));
             cantidadMostrada++;
         }
     }
 
-    if (cantidadMostrada === 0) {
-        const fila = document.createElement("tr");
-        const celda = document.createElement("td");
-        celda.colSpan = 6;
-        celda.className = "text-center texto-secundario";
-        celda.textContent = "No hay formularios que coincidan con los filtros.";
-        fila.appendChild(celda);
-        cuerpoTablaRevision.appendChild(fila);
+    if (formulariosRemitidos.length === 0) {
+        mostrarMensajeTabla("Todavía no hay formularios remitidos por los centros de sus provincias.");
+    } else if (cantidadMostrada === 0) {
+        mostrarMensajeTabla("No hay formularios que coincidan con los filtros.");
     }
 
-    textoResumenRevision.textContent = cantidadMostrada + " de " + visibles.length + " formularios de sus centros asignados";
+    textoResumenRevision.textContent = cantidadMostrada + " de " + formulariosRemitidos.length +
+        " formularios de sus centros asignados";
+}
+
+// Pide al servidor los formularios de sus centros y deja solo los remitidos
+async function cargarFormularios() {
+    const resultado = await pedirAlServidor("/respuestas-censo");
+    if (resultado === null) {
+        mostrarMensajeTabla("No se pudo cargar la lista de formularios.");
+        return false;
+    }
+
+    formulariosRemitidos = resultado.filter(function (formulario) {
+        return ESTADOS_REMITIDOS.includes(formulario.estado);
+    });
+
+    // Los más recientes primero
+    formulariosRemitidos.sort(function (a, b) {
+        return b.fechaEnvio.localeCompare(a.fechaEnvio);
+    });
+
+    mostrarFormularios();
+    return true;
 }
 
 
-// 6. Detalle de la revisión
-function cargarRevision(formulario, enfocar) {
-    const centro = buscarCentro(formulario.idCentro);
+// 6. Detalle de la revisión (GET /respuestas-censo/:id)
+
+// Texto de una respuesta para mostrarla: "No respondida" si la pregunta quedó vacía
+function textoRespuesta(formulario, pregunta) {
+    for (const respuesta of formulario.respuestas) {
+        if (respuesta.preguntaId === pregunta._id) {
+            return respuesta.valor.join(", ");
+        }
+    }
+    return "No respondida";
+}
+
+async function cargarRevision(id, enfocar) {
+    const formulario = await pedirAlServidor("/respuestas-censo/" + id);
+    if (formulario === null) {
+        return;
+    }
     formularioActual = formulario;
 
-    tituloDetalle.textContent = "Revisión: " + formulario.censo + " — " + centro.nombre;
+    tituloDetalle.textContent = "Revisión: " + formulario.censo.nombre + " — " + formulario.formulario.nombre +
+        " — " + formulario.centroEducativo.nombre;
     contenedorBadgeDetalle.innerHTML = "";
     contenedorBadgeDetalle.appendChild(crearBadgeEstado(formulario.estado));
 
-    // Respuestas declaradas
+    // Respuestas declaradas, en el orden de las preguntas del formulario
     listaRespuestas.innerHTML = "";
-    let numero = 1;
-    for (const respuesta of formulario.respuestas) {
+    formulario.formulario.preguntas.forEach(function (pregunta, indice) {
         const item = document.createElement("li");
 
-        const pregunta = document.createElement("p");
-        pregunta.className = "pregunta-declarada";
-        pregunta.textContent = numero + ". " + respuesta[0];
+        const textoPregunta = document.createElement("p");
+        textoPregunta.className = "pregunta-declarada";
+        textoPregunta.textContent = (indice + 1) + ". " + pregunta.texto;
 
         const valor = document.createElement("p");
         valor.className = "respuesta-declarada";
-        valor.textContent = respuesta[1];
+        valor.textContent = textoRespuesta(formulario, pregunta);
 
-        item.append(pregunta, valor);
+        item.append(textoPregunta, valor);
         listaRespuestas.appendChild(item);
-        numero++;
-    }
+    });
 
     const declarado = document.createElement("li");
     declarado.className = "small texto-secundario";
-    declarado.textContent = "Declarado por " + formulario.director + " el " + formatearFecha(formulario.fechaRemision) + ".";
+    const director = formulario.completadoPor ? formulario.completadoPor.nombre : "el director";
+    declarado.textContent = "Declarado por " + director + " el " + formatearFecha(formulario.fechaEnvio.slice(0, 10)) + ".";
     listaRespuestas.appendChild(declarado);
 
-    // Solo los formularios "En revisión" se pueden aceptar o devolver
-    inputMotivoDevolucion.value = formulario.motivo || "";
+    // Solo los formularios "En revisión" de un censo que no está cerrado se pueden aceptar o devolver
+    seIntentoEnviar = false;
     limpiarValidacion(formResolucion);
+    inputMotivoDevolucion.value = formulario.estado === "en_subsane" ? formulario.motivoSubsane : "";
 
-    const puedeResolver = formulario.estado === "en_revision";
+    const censoCerrado = formulario.censo.estado === "cerrado";
+    const puedeResolver = formulario.estado === "en_revision" && censoCerrado === false;
     inputMotivoDevolucion.disabled = puedeResolver === false;
     btnDevolver.disabled = puedeResolver === false;
     btnAceptar.disabled = puedeResolver === false;
@@ -295,6 +270,9 @@ function cargarRevision(formulario, enfocar) {
         avisoResolucion.classList.remove("d-none");
     } else if (formulario.estado === "en_subsane") {
         textoAvisoResolucion.textContent = "Se devolvió al centro para corrección. Podrá revisarlo otra vez cuando el director lo vuelva a remitir.";
+        avisoResolucion.classList.remove("d-none");
+    } else if (censoCerrado) {
+        textoAvisoResolucion.textContent = "El censo está cerrado: ya no se pueden revisar sus formularios.";
         avisoResolucion.classList.remove("d-none");
     } else {
         avisoResolucion.classList.add("d-none");
@@ -307,6 +285,20 @@ function cargarRevision(formulario, enfocar) {
     }
 }
 
+// Sin formularios remitidos: el detalle queda vacío y bloqueado
+function mostrarSinRevision() {
+    formularioActual = null;
+    tituloDetalle.textContent = "Revisión";
+    contenedorBadgeDetalle.innerHTML = "";
+    listaRespuestas.innerHTML = "";
+    inputMotivoDevolucion.value = "";
+    inputMotivoDevolucion.disabled = true;
+    btnDevolver.disabled = true;
+    btnAceptar.disabled = true;
+    textoAvisoResolucion.textContent = "Seleccione un formulario remitido para revisarlo.";
+    avisoResolucion.classList.remove("d-none");
+}
+
 
 // 7. Resolución técnica
 // El motivo solo es obligatorio al devolver (RF-010)
@@ -317,7 +309,14 @@ function validarMotivo() {
     return listaErrores.length === 0;
 }
 
-function devolverFormulario() {
+// Después de resolver, se actualizan la tabla y el detalle
+async function recargarDespuesDeResolver(id) {
+    await cargarFormularios();
+    await cargarRevision(id, false);
+}
+
+// PATCH /respuestas-censo/:id/devolver
+async function devolverFormulario() {
     seIntentoEnviar = true;
 
     if (validarMotivo() === false) {
@@ -325,29 +324,39 @@ function devolverFormulario() {
         return;
     }
 
-    confirmarAccion("¿Devolver para corrección?", "El centro educativo recibirá el motivo y el formulario pasará a En subsane.", "Sí, devolver")
-        .then(function (resultado) {
-            if (resultado.isConfirmed) {
-                formularioActual.estado = "en_subsane";        // RF-012
-                formularioActual.motivo = inputMotivoDevolucion.value.trim();
-                seIntentoEnviar = false;
-                cargarRevision(formularioActual, false);
-                mostrarExito("Formulario devuelto", "El centro educativo verá el motivo de la devolución.");
-            }
-        });
+    const confirmacion = await confirmarAccion("¿Devolver para corrección?",
+        "El centro educativo recibirá el motivo y el formulario pasará a En subsane.", "Sí, devolver");
+    if (confirmacion.isConfirmed === false) {
+        return;
+    }
+
+    const id = formularioActual._id;
+    const resultado = await enviarAlServidor("PATCH", "/respuestas-censo/" + id + "/devolver",
+        { motivoSubsane: inputMotivoDevolucion.value.trim() });
+    if (resultado === null) {
+        return;                                // el error ya se mostró
+    }
+
+    await recargarDespuesDeResolver(id);
+    mostrarExito("Formulario devuelto", resultado.centroEducativo.nombre + " verá el motivo de la devolución.");
 }
 
-function aceptarFormulario() {
-    confirmarAccion("¿Aceptar el formulario?", "Una vez aceptado, el centro educativo ya no podrá modificarlo.", "Sí, aceptar")
-        .then(function (resultado) {
-            if (resultado.isConfirmed) {
-                formularioActual.estado = "aceptado";          // RF-011
-                formularioActual.motivo = "";
-                seIntentoEnviar = false;
-                cargarRevision(formularioActual, false);
-                mostrarExito("Formulario aceptado", "Se concluyó la revisión de este formulario.");
-            }
-        });
+// PATCH /respuestas-censo/:id/aceptar
+async function aceptarFormulario() {
+    const confirmacion = await confirmarAccion("¿Aceptar el formulario?",
+        "Una vez aceptado, el centro educativo ya no podrá modificarlo.", "Sí, aceptar");
+    if (confirmacion.isConfirmed === false) {
+        return;
+    }
+
+    const id = formularioActual._id;
+    const resultado = await enviarAlServidor("PATCH", "/respuestas-censo/" + id + "/aceptar", {});
+    if (resultado === null) {
+        return;
+    }
+
+    await recargarDespuesDeResolver(id);
+    mostrarExito("Formulario aceptado", "Se concluyó la revisión del formulario de " + resultado.centroEducativo.nombre + ".");
 }
 
 // Después de intentar devolver, el mensaje se actualiza mientras se escribe
@@ -384,9 +393,40 @@ for (const enlace of enlacesMenu) {
 }
 
 
-// 9. Estado inicial
-completarDatosFormularios();
-centrosDelTecnico = obtenerCentrosDelTecnico();
-mostrarCentrosAsignados();
-llenarFiltros();
-cargarRevision(obtenerFormulariosVisibles()[0], false);
+// 9. Estado inicial: solo los técnicos pueden usar esta pantalla
+async function iniciar() {
+    if (verificarSesion(["tecnico"]) === false) {
+        return;
+    }
+
+    // Perfil: nombre y provincias del técnico (RF-008)
+    const perfil = await pedirAlServidor("/auth/perfil");
+    if (perfil === null) {
+        return;
+    }
+    zonasTecnico = perfil.zonas;
+    textoNombreUsuario.textContent = perfil.nombre;
+    textoDetalleUsuario.textContent = "Técnico de la DAE — " + zonasTecnico.join(", ");
+    textoInicialesUsuario.textContent = obtenerIniciales(perfil.nombre);
+
+    // Centros de sus provincias
+    const centros = await pedirAlServidor("/centros-educativos/asignados");
+    if (centros === null) {
+        return;
+    }
+    centrosDelTecnico = centros;
+    mostrarCentrosAsignados();
+
+    if (await cargarFormularios() === false) {
+        return;
+    }
+    llenarFiltros();
+
+    if (formulariosRemitidos.length > 0) {
+        cargarRevision(formulariosRemitidos[0]._id, false);
+    } else {
+        mostrarSinRevision();
+    }
+}
+
+iniciar();
