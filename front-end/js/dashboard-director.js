@@ -1,11 +1,15 @@
 // Vista del Director del centro educativo (RF-009, RF-012, RF-013, RF-014 y RF-015)
-// El director elige uno de sus centros, ve los censos que le corresponden según su oferta
-// educativa, completa el formulario con los datos precargados del centro y lo remite al técnico.
+// El director elige uno de sus centros, ve los formularios que le asignaron en los censos,
+// completa cada uno con los datos precargados del centro y lo remite al técnico.
+// Las preguntas se crean con JS a partir del formulario que envía el servidor.
+// API_URL, la sesión y las peticiones vienen de api.js. Solo para directores.
 
 
 // 1. Selección de elementos del DOM
 
 // Encabezado y selección de centro
+const textoNombreUsuario = document.getElementById("nombreUsuario");
+const textoInicialesUsuario = document.getElementById("inicialesUsuario");
 const textoCentroUsuario = document.getElementById("centroUsuario");
 const selectCentro = document.getElementById("selectCentro");
 const textoCantidadCentros = document.getElementById("textoCantidadCentros");
@@ -26,145 +30,91 @@ const listaDatosCentro = document.getElementById("listaDatosCentro");
 
 const formCensal = document.getElementById("formCensal");
 const camposFormulario = document.getElementById("camposFormulario");
-const inputCantidadEstudiantes = document.getElementById("cantidadEstudiantes");
-const grupoNiveles = document.getElementById("grupoNiveles");
-const grupoInternet = document.getElementById("grupoInternet");
-const inputObservaciones = document.getElementById("observaciones");
-const textoContador = document.getElementById("contador-observaciones");
+const contenedorPreguntas = document.getElementById("contenedorPreguntas");
 const btnGuardarBorrador = document.getElementById("btnGuardarBorrador");
 const btnRemitir = document.getElementById("btnRemitir");
 
 
-// 2. Datos de ejemplo (más adelante vendrán del servidor)
-const MAXIMO_ESTUDIANTES = 5000;
-const MAXIMO_OBSERVACIONES = 500;
+// 2. Datos (vienen del servidor)
+const MAXIMO_TEXTO_ABIERTO = 500;      // igual que en el servidor
 
-// Centros que dirige esta persona (RF-014) con sus datos precargados (RF-015)
-const centros = [
-    {
-        id: 4, nombre: "Escuela República de Chile", codigo: "1234", tipo: "Diurno",
-        cantidadEstudiantes: 342, direccion: "San José, Central, Catedral", telefono: "2222-3344",
-        correo: "esc.republicadechile@mep.go.cr", oferta: "Preescolar, I y II Ciclo"
-    },
-    {
-        id: 5, nombre: "Escuela Buenaventura Corrales", codigo: "1187", tipo: "Diurno",
-        cantidadEstudiantes: 518, direccion: "San José, Central, El Carmen", telefono: "2233-1020",
-        correo: "esc.buenaventuracorrales@mep.go.cr", oferta: "I y II Ciclo"
-    }
-];
-
-// Formularios de cada centro. idCenso apunta a censosEjemplo (datos-ejemplo.js);
-// "respuestas" guarda lo que el director ya escribió.
-const formulariosPorCentro = {
-    4: [
-        {
-            id: 1, idCenso: 1, estado: "en_registro", motivo: "",
-            respuestas: { cantidad: "342", niveles: ["Preescolar", "I y II Ciclo"], internet: "", observaciones: "" }
-        },
-        {
-            id: 2, idCenso: 2, estado: "borrador", motivo: "",
-            respuestas: { cantidad: "", niveles: [], internet: "", observaciones: "" }
-        },
-        {
-            id: 3, idCenso: 3, estado: "en_subsane",
-            motivo: "La cantidad de estudiantes no coincide con el histórico de traslados de la regional. Revise la matrícula de primer grado.",
-            respuestas: { cantidad: "290", niveles: ["Preescolar", "I y II Ciclo"], internet: "Sí, acceso parcial", observaciones: "" }
-        }
-    ],
-    5: [
-        {
-            id: 4, idCenso: 1, estado: "en_revision", motivo: "",
-            respuestas: { cantidad: "518", niveles: ["I y II Ciclo"], internet: "Sí, acceso total institucional", observaciones: "" }
-        },
-        {
-            id: 5, idCenso: 4, estado: "aceptado", motivo: "",
-            respuestas: { cantidad: "520", niveles: ["I y II Ciclo"], internet: "Sí, acceso total institucional", observaciones: "Sin observaciones." }
-        }
-    ]
+const nombresTipoCentro = {
+    preescolar: "Preescolar",
+    diurno: "Diurno",
+    nocturno: "Nocturno"
 };
 
-let centroActual = centros[0];
-let formularioActual = null;
+let centros = [];               // centros del director (GET /centros-educativos/asignados)
+let asignados = [];             // formularios asignados al centro elegido (GET /respuestas-censo?centro=)
+let centroActual = null;
+let formularioActual = null;    // respuesta completa (GET /respuestas-censo/:id)
 
 
 // 3. Utilidades
 
-// Toma el nombre y la fecha de cierre de cada censo desde datos-ejemplo.js,
-// así coinciden con lo que ven el administrador y el técnico
-function completarDatosCensos() {
-    for (const idCentro in formulariosPorCentro) {          // for...in recorre las claves del objeto (4 y 5)
-        for (const formulario of formulariosPorCentro[idCentro]) {
-            const censo = buscarPorId(censosEjemplo, formulario.idCenso);
-            formulario.censo = censo.nombre;
-            formulario.cierre = censo.cierre;
-        }
-    }
-}
-
 function buscarCentro(id) {
     for (const centro of centros) {
-        if (centro.id === id) {
+        if (centro._id === id) {
             return centro;
         }
     }
     return null;
 }
 
-// Porcentaje de preguntas obligatorias respondidas (son 3: cantidad, niveles e internet)
-function calcularProgreso(respuestas) {
-    let completas = 0;
-
-    if (respuestas.cantidad !== "") {
-        completas++;
-    }
-    if (respuestas.niveles.length > 0) {
-        completas++;
-    }
-    if (respuestas.internet !== "") {
-        completas++;
-    }
-    return Math.round(completas / 3 * 100);
+// Un formulario remitido o aceptado ya no se puede modificar, ni uno de un censo que no está abierto
+function esSoloLectura(respuesta) {
+    return respuesta.estado === "en_revision" || respuesta.estado === "aceptado" ||
+        respuesta.censo.estado !== "abierto";
 }
 
-// Un formulario remitido o aceptado ya no se puede modificar
-function esSoloLectura(formulario) {
-    return formulario.estado === "en_revision" || formulario.estado === "aceptado";
+// "María Fernanda Rojas" → "MR" (primera y última palabra)
+function obtenerIniciales(nombre) {
+    const palabras = nombre.trim().split(" ");
+    let iniciales = palabras[0].charAt(0);
+    if (palabras.length > 1) {
+        iniciales = iniciales + palabras[palabras.length - 1].charAt(0);
+    }
+    return iniciales.toUpperCase();
 }
 
 
-// 4. Selector de centro y tarjetas de censos (elementos creados con JS)
+// 4. Selector de centro y tarjetas de formularios (elementos creados con JS)
 function llenarSelectCentros() {
+    selectCentro.innerHTML = "";
     for (const centro of centros) {
         const opcion = document.createElement("option");
-        opcion.value = centro.id;
-        opcion.textContent = centro.nombre + " (código " + centro.codigo + ")";
+        opcion.value = centro._id;
+        opcion.textContent = centro.nombre + " (código " + centro.codigoPresupuestario + ")";
         selectCentro.appendChild(opcion);
     }
 
     textoCantidadCentros.textContent = "Usted administra " + centros.length +
-        " centros educativos. Puede cambiar de centro en el selector para completar su respectiva carga.";
+        " centro(s) educativo(s). Puede cambiar de centro en el selector para completar su respectiva carga.";
 }
 
-function crearTarjetaCenso(formulario) {
+function crearTarjetaFormulario(asignado) {
     const columna = document.createElement("div");
     columna.className = "col-12 col-md-6 col-xl-4";
 
     const tarjeta = document.createElement("article");
     tarjeta.className = "tarjeta-censo aparecer";
-    if (formularioActual !== null && formulario.id === formularioActual.id) {
+    if (formularioActual !== null && asignado._id === formularioActual._id) {
         tarjeta.classList.add("activa");
     }
 
     const titulo = document.createElement("h3");
-    titulo.textContent = formulario.censo;
+    titulo.textContent = asignado.censo.nombre;
 
-    // Progreso del formulario
-    const progreso = calcularProgreso(formulario.respuestas);
-    const idTexto = "progresoTarjeta" + formulario.id;
+    const nombreFormulario = document.createElement("p");
+    nombreFormulario.className = "small texto-secundario mb-2";
+    nombreFormulario.textContent = asignado.formulario.nombre;
+
+    // Progreso del formulario (lo calcula el servidor)
+    const idTexto = "progresoTarjeta" + asignado._id;
 
     const filaProgreso = document.createElement("div");
     filaProgreso.className = "d-flex justify-content-between small mb-1";
-    filaProgreso.innerHTML = '<span id="' + idTexto + '">Progreso general</span><span aria-hidden="true">' + progreso + ' %</span>';
+    filaProgreso.innerHTML = '<span id="' + idTexto + '">Progreso general</span><span aria-hidden="true">' + asignado.progreso + ' %</span>';
 
     const barra = document.createElement("div");
     barra.className = "progress";
@@ -172,10 +122,10 @@ function crearTarjetaCenso(formulario) {
     barra.setAttribute("aria-labelledby", idTexto);
     barra.setAttribute("aria-valuemin", "0");
     barra.setAttribute("aria-valuemax", "100");
-    barra.setAttribute("aria-valuenow", progreso);
+    barra.setAttribute("aria-valuenow", asignado.progreso);
     const relleno = document.createElement("div");
     relleno.className = "progress-bar";
-    relleno.style.width = progreso + "%";
+    relleno.style.width = asignado.progreso + "%";
     barra.appendChild(relleno);
 
     // Pie: fecha de cierre y botón según el estado
@@ -184,29 +134,29 @@ function crearTarjetaCenso(formulario) {
 
     const vence = document.createElement("span");
     vence.className = "small texto-secundario";
-    vence.textContent = "Vence: " + formatearFecha(formulario.cierre);
+    vence.textContent = "Vence: " + formatearFecha(asignado.censo.fechaCierre.slice(0, 10));
 
     const boton = document.createElement("button");
     boton.type = "button";
     boton.className = "btn btn-sm";
 
-    if (formulario.estado === "en_subsane") {
+    if (asignado.estado === "en_subsane") {
         boton.classList.add("btn-correccion");
         boton.textContent = "Ver observaciones";
-    } else if (esSoloLectura(formulario)) {
+    } else if (esSoloLectura(asignado)) {
         boton.classList.add("btn-outline-secondary");
-        boton.textContent = "Ver envío";
+        boton.textContent = "Ver formulario";
     } else {
         boton.classList.add("btn-primary");
         boton.textContent = "Completar";
     }
-    boton.setAttribute("aria-label", boton.textContent + ": " + formulario.censo);
+    boton.setAttribute("aria-label", boton.textContent + ": " + asignado.censo.nombre + ", " + asignado.formulario.nombre);
     boton.addEventListener("click", function () {
-        cargarFormulario(formulario, true);
+        cargarFormulario(asignado._id, true);
     });
 
     pie.append(vence, boton);
-    tarjeta.append(crearBadgeEstado(formulario.estado), titulo, filaProgreso, barra, pie);
+    tarjeta.append(crearBadgeEstado(asignado.estado), titulo, nombreFormulario, filaProgreso, barra, pie);
     columna.appendChild(tarjeta);
     return columna;
 }
@@ -214,30 +164,58 @@ function crearTarjetaCenso(formulario) {
 function mostrarTarjetas() {
     contenedorTarjetas.innerHTML = "";
 
-    for (const formulario of formulariosPorCentro[centroActual.id]) {
-        contenedorTarjetas.appendChild(crearTarjetaCenso(formulario));
+    if (asignados.length === 0) {
+        const mensaje = document.createElement("p");
+        mensaje.className = "texto-secundario";
+        mensaje.textContent = "Este centro no tiene formularios asignados en los censos vigentes.";
+        contenedorTarjetas.appendChild(mensaje);
+        return;
+    }
+
+    for (const asignado of asignados) {
+        contenedorTarjetas.appendChild(crearTarjetaFormulario(asignado));
     }
 }
 
-function cambiarCentro() {
-    centroActual = buscarCentro(Number(selectCentro.value));
+// Pide al servidor los formularios asignados al centro elegido
+async function cargarAsignados() {
+    const resultado = await pedirAlServidor("/respuestas-censo?centro=" + centroActual._id);
+    if (resultado === null) {
+        return false;
+    }
+    asignados = resultado;
+    return true;
+}
+
+async function cambiarCentro() {
+    centroActual = buscarCentro(selectCentro.value);
     textoCentroUsuario.textContent = centroActual.nombre;
-    mostrarDatosCentro();
-    cargarFormulario(formulariosPorCentro[centroActual.id][0], false);
+    mostrarDatosCentro(centroActual);
+
+    if (await cargarAsignados() === false) {
+        return;
+    }
+
+    if (asignados.length > 0) {
+        await cargarFormulario(asignados[0]._id, false);
+    } else {
+        mostrarSinFormulario();
+    }
 }
 
 
 // 5. Datos precargados del centro (RF-015)
-function mostrarDatosCentro() {
+function mostrarDatosCentro(centro) {
+    const direccion = centro.direccion;
     const datos = [
-        ["Nombre oficial", centroActual.nombre],
-        ["Código presupuestario", centroActual.codigo],
-        ["Tipo de centro", centroActual.tipo],
-        ["Cantidad de estudiantes registrada", centroActual.cantidadEstudiantes],
-        ["Dirección", centroActual.direccion],
-        ["Teléfono", centroActual.telefono],
-        ["Correo electrónico", centroActual.correo],
-        ["Oferta educativa", centroActual.oferta]
+        ["Nombre oficial", centro.nombre],
+        ["Código presupuestario", centro.codigoPresupuestario],
+        ["Tipo de centro", nombresTipoCentro[centro.tipoCentro]],
+        ["Cantidad de estudiantes registrada", centro.cantidadEstudiantes],
+        ["Dirección", direccion.provincia + ", " + direccion.canton + ", " + direccion.distrito],
+        ["Teléfono", centro.telefono || "No registrado"],          // || usa el segundo valor si el primero está vacío
+        ["Correo electrónico", centro.correo || "No registrado"],
+        ["Oferta educativa", centro.ofertaEducativa.join(", ")]
     ];
 
     listaDatosCentro.innerHTML = "";
@@ -258,55 +236,164 @@ function mostrarDatosCentro() {
 }
 
 
-// 6. Cargar el formulario seleccionado
-function cargarFormulario(formulario, enfocar) {
-    formularioActual = formulario;
+// 6. Preguntas del formulario (elementos creados con JS según el tipo de respuesta)
+
+// Busca lo que el director ya respondió en una pregunta ([] si no la ha respondido)
+function valorGuardado(pregunta) {
+    for (const respuesta of formularioActual.respuestas) {
+        if (respuesta.preguntaId === pregunta._id) {
+            return respuesta.valor;
+        }
+    }
+    return [];
+}
+
+// Texto de la etiqueta: "1. ¿Pregunta? *"
+function crearTextoPregunta(elemento, pregunta, numero) {
+    elemento.textContent = numero + ". " + pregunta.texto + " ";
+    if (pregunta.obligatoria) {
+        const asterisco = document.createElement("span");
+        asterisco.className = "obligatorio";
+        asterisco.setAttribute("aria-hidden", "true");
+        asterisco.textContent = "*";
+        elemento.appendChild(asterisco);
+    }
+}
+
+// Abierta: una caja de texto
+function crearPreguntaAbierta(pregunta, numero) {
+    const contenedor = document.createElement("div");
+    contenedor.className = "mb-4";
+
+    const idCampo = "pregunta-" + pregunta._id;
+
+    const etiqueta = document.createElement("label");
+    etiqueta.className = "form-label";
+    etiqueta.htmlFor = idCampo;
+    crearTextoPregunta(etiqueta, pregunta, numero);
+
+    const campo = document.createElement("textarea");
+    campo.className = "form-control";
+    campo.id = idCampo;
+    campo.rows = 2;
+    campo.maxLength = MAXIMO_TEXTO_ABIERTO;
+    campo.required = pregunta.obligatoria;
+    campo.setAttribute("aria-describedby", "error-" + idCampo);
+    campo.value = valorGuardado(pregunta).join("");
+
+    const divError = document.createElement("div");
+    divError.className = "invalid-feedback";
+    divError.id = "error-" + idCampo;
+
+    contenedor.append(etiqueta, campo, divError);
+    return contenedor;
+}
+
+// Única (radios) o múltiple (casillas): un grupo con su leyenda
+function crearPreguntaSeleccion(pregunta, numero) {
+    const idGrupo = "grupo-" + pregunta._id;
+    const guardado = valorGuardado(pregunta);
+
+    const fieldset = document.createElement("fieldset");
+    fieldset.className = "mb-4";
+    fieldset.setAttribute("aria-describedby", "error-" + idGrupo);
+
+    const leyenda = document.createElement("legend");
+    leyenda.className = "form-label";
+    crearTextoPregunta(leyenda, pregunta, numero);
+
+    const grupo = document.createElement("div");
+    grupo.className = "d-flex flex-wrap gap-3";
+    grupo.id = idGrupo;
+
+    pregunta.opciones.forEach(function (opcion, indice) {
+        const contenedor = document.createElement("div");
+        contenedor.className = "form-check";
+
+        const casilla = document.createElement("input");
+        casilla.className = "form-check-input";
+        casilla.type = pregunta.tipoRespuesta === "unica" ? "radio" : "checkbox";
+        casilla.name = idGrupo;
+        casilla.id = idGrupo + "-" + indice;
+        casilla.value = opcion;
+        casilla.checked = guardado.includes(opcion);
+
+        const etiqueta = document.createElement("label");
+        etiqueta.className = "form-check-label";
+        etiqueta.htmlFor = casilla.id;
+        etiqueta.textContent = opcion;
+
+        contenedor.append(casilla, etiqueta);
+        grupo.appendChild(contenedor);
+    });
+
+    const divError = document.createElement("div");
+    divError.className = "invalid-feedback";
+    divError.id = "error-" + idGrupo;
+
+    fieldset.append(leyenda, grupo, divError);
+    return fieldset;
+}
+
+function mostrarPreguntas() {
+    contenedorPreguntas.innerHTML = "";
+
+    formularioActual.formulario.preguntas.forEach(function (pregunta, indice) {
+        if (pregunta.tipoRespuesta === "abierta") {
+            contenedorPreguntas.appendChild(crearPreguntaAbierta(pregunta, indice + 1));
+        } else {
+            contenedorPreguntas.appendChild(crearPreguntaSeleccion(pregunta, indice + 1));
+        }
+    });
+}
+
+
+// 7. Cargar el formulario seleccionado (GET /respuestas-censo/:id)
+async function cargarFormulario(id, enfocar) {
+    const respuesta = await pedirAlServidor("/respuestas-censo/" + id);
+    if (respuesta === null) {
+        return;
+    }
+
+    formularioActual = respuesta;
     seIntentoEnviar = false;
     limpiarValidacion(formCensal);
-    limpiarGrupo(grupoNiveles);
-    limpiarGrupo(grupoInternet);
 
-    tituloFormularioCensal.textContent = formulario.censo + " — " + centroActual.nombre;
+    tituloFormularioCensal.textContent = respuesta.censo.nombre + " — " + respuesta.formulario.nombre;
     contenedorBadgeEstado.innerHTML = "";
-    contenedorBadgeEstado.appendChild(crearBadgeEstado(formulario.estado));
-
-    // Respuestas guardadas
-    const respuestas = formulario.respuestas;
-    inputCantidadEstudiantes.value = respuestas.cantidad;
-    for (const casilla of grupoNiveles.querySelectorAll("input")) {
-        casilla.checked = respuestas.niveles.includes(casilla.value);
-    }
-    for (const radio of grupoInternet.querySelectorAll("input")) {
-        radio.checked = radio.value === respuestas.internet;
-    }
-    inputObservaciones.value = respuestas.observaciones;
+    contenedorBadgeEstado.appendChild(crearBadgeEstado(respuesta.estado));
+    mostrarDatosCentro(respuesta.centroEducativo);
+    mostrarPreguntas();
 
     // Observaciones del técnico (solo en subsane)
-    if (formulario.estado === "en_subsane") {
-        textoMotivoSubsane.textContent = formulario.motivo;
+    if (respuesta.estado === "en_subsane") {
+        textoMotivoSubsane.textContent = respuesta.motivoSubsane;
         avisoSubsane.classList.remove("d-none");
     } else {
         avisoSubsane.classList.add("d-none");
     }
 
-    // Formularios remitidos o aceptados: solo lectura
-    const bloqueado = esSoloLectura(formulario);
+    // Solo lectura: remitido, aceptado o censo que no está abierto
+    const bloqueado = esSoloLectura(respuesta);
     camposFormulario.disabled = bloqueado;
     btnGuardarBorrador.disabled = bloqueado;
     btnRemitir.disabled = bloqueado;
 
     if (bloqueado) {
-        if (formulario.estado === "aceptado") {
+        if (respuesta.estado === "aceptado") {
             textoSoloLectura.textContent = "El técnico de la DAE aceptó este formulario. Ya no se puede modificar.";
-        } else {
+        } else if (respuesta.estado === "en_revision") {
             textoSoloLectura.textContent = "Este formulario fue remitido y está en revisión por el técnico de la DAE.";
+        } else if (respuesta.censo.estado === "pausado") {
+            textoSoloLectura.textContent = "La DAE pausó este censo. Podrá continuar cuando se reanude.";
+        } else {
+            textoSoloLectura.textContent = "Este censo ya cerró. El formulario no se puede modificar.";
         }
         avisoSoloLectura.classList.remove("d-none");
     } else {
         avisoSoloLectura.classList.add("d-none");
     }
 
-    actualizarContador();
     actualizarProgreso();
     mostrarTarjetas();
 
@@ -315,37 +402,81 @@ function cargarFormulario(formulario, enfocar) {
     }
 }
 
-function limpiarGrupo(grupo) {
-    for (const campo of grupo.querySelectorAll("input")) {
-        campo.classList.remove("is-invalid");
-    }
+// Centro sin formularios asignados: el formulario queda vacío y bloqueado
+function mostrarSinFormulario() {
+    formularioActual = null;
+    limpiarValidacion(formCensal);
+    tituloFormularioCensal.textContent = "Formulario censal";
+    contenedorBadgeEstado.innerHTML = "";
+    contenedorPreguntas.innerHTML = "";
+    avisoSubsane.classList.add("d-none");
+    textoSoloLectura.textContent = "Este centro no tiene formularios asignados en los censos vigentes.";
+    avisoSoloLectura.classList.remove("d-none");
+    camposFormulario.disabled = true;
+    btnGuardarBorrador.disabled = true;
+    btnRemitir.disabled = true;
+    barraProgreso.style.width = "0%";
+    textoPorcentaje.textContent = "0 %";
+    contenedorProgreso.setAttribute("aria-valuenow", 0);
+    mostrarTarjetas();
 }
 
 
-// 7. Elementos que cambian con JS
+// 8. Elementos que cambian con JS
 
-// Lee lo que está escrito en el formulario
+// Lee lo que está marcado o escrito en cada pregunta, con los nombres del DTO
 function obtenerRespuestas() {
-    const niveles = [];
-    for (const casilla of grupoNiveles.querySelectorAll("input:checked")) {
-        niveles.push(casilla.value);
+    const respuestas = [];
+
+    for (const pregunta of formularioActual.formulario.preguntas) {
+        const valor = [];
+
+        if (pregunta.tipoRespuesta === "abierta") {
+            const texto = document.getElementById("pregunta-" + pregunta._id).value.trim();
+            if (texto !== "") {
+                valor.push(texto);
+            }
+        } else {
+            const marcadas = document.querySelectorAll("#grupo-" + pregunta._id + " input:checked");
+            for (const casilla of marcadas) {
+                valor.push(casilla.value);
+            }
+        }
+
+        respuestas.push({ preguntaId: pregunta._id, valor: valor });
+    }
+    return respuestas;
+}
+
+// Porcentaje de preguntas obligatorias con respuesta (si no hay obligatorias, de todas),
+// igual que lo calcula el servidor
+function calcularProgreso(respuestas) {
+    const preguntas = formularioActual.formulario.preguntas;
+    let base = preguntas.filter(function (pregunta) {
+        return pregunta.obligatoria;
+    });
+    if (base.length === 0) {
+        base = preguntas;
+    }
+    if (base.length === 0) {
+        return 0;
     }
 
-    const radioMarcado = grupoInternet.querySelector("input:checked");
-    let internet = "";
-    if (radioMarcado !== null) {
-        internet = radioMarcado.value;
+    let completas = 0;
+    for (const pregunta of base) {
+        for (const respuesta of respuestas) {
+            if (respuesta.preguntaId === pregunta._id && respuesta.valor.length > 0) {
+                completas++;
+            }
+        }
     }
-
-    return {
-        cantidad: inputCantidadEstudiantes.value.trim(),
-        niveles: niveles,
-        internet: internet,
-        observaciones: inputObservaciones.value.trim()
-    };
+    return Math.round(completas / base.length * 100);
 }
 
 function actualizarProgreso() {
+    if (formularioActual === null) {
+        return;
+    }
     const porcentaje = calcularProgreso(obtenerRespuestas());
 
     barraProgreso.style.width = porcentaje + "%";
@@ -353,37 +484,21 @@ function actualizarProgreso() {
     contenedorProgreso.setAttribute("aria-valuenow", porcentaje);
 }
 
-function actualizarContador() {
-    textoContador.textContent = inputObservaciones.value.length + " / " + MAXIMO_OBSERVACIONES;
-}
 
+// 9. Validación: las preguntas obligatorias deben tener respuesta (igual que en el servidor)
 
-// 8. Validación
-function validarCantidad() {
-    const texto = inputCantidadEstudiantes.value.trim();
-    const cantidad = Number(texto);        // el valor de un input siempre es texto
+// Radios: debe haber uno marcado
+function validarSeleccionUnica(grupo, etiqueta, mensaje) {
+    const radios = grupo.querySelectorAll("input");
+    const divError = document.getElementById("error-" + grupo.id);
 
-    if (texto === "") {
-        marcarError(inputCantidadEstudiantes, "Pregunta 1", "Indique la cantidad total de estudiantes matriculados.");
-    } else if (Number.isInteger(cantidad) === false || cantidad < 1 || cantidad > MAXIMO_ESTUDIANTES) {
-        marcarError(inputCantidadEstudiantes, "Pregunta 1", "Debe ser un número entero entre 1 y " + MAXIMO_ESTUDIANTES + ".");
-    } else {
-        marcarCorrecto(inputCantidadEstudiantes);
-    }
-}
-
-// Los radio buttons se validan como grupo: debe haber uno marcado
-function validarInternet() {
-    const radios = grupoInternet.querySelectorAll("input");
-    const divError = document.getElementById("error-grupoInternet");
-
-    if (grupoInternet.querySelector("input:checked") === null) {
+    if (grupo.querySelector("input:checked") === null) {
         for (const radio of radios) {
             radio.classList.add("is-invalid");
         }
-        divError.textContent = "Seleccione si el centro cuenta con acceso a internet.";
+        divError.textContent = mensaje;
         divError.classList.add("d-block");
-        listaErrores.push({ campo: radios[0], etiqueta: "Pregunta 3", mensaje: "Seleccione una opción de acceso a internet." });
+        listaErrores.push({ campo: radios[0], etiqueta: etiqueta, mensaje: mensaje });
     } else {
         for (const radio of radios) {
             radio.classList.remove("is-invalid");
@@ -396,38 +511,54 @@ function validarInternet() {
 function validarFormulario() {
     listaErrores = [];
 
-    validarCantidad();
-    validarGrupo(grupoNiveles, "Pregunta 2", 1, 3, "Marque al menos un nivel educativo que se imparte en el centro.", "");
-    validarInternet();
+    formularioActual.formulario.preguntas.forEach(function (pregunta, indice) {
+        if (pregunta.obligatoria === false) {
+            return;                               // las opcionales no se validan
+        }
+
+        const etiqueta = "Pregunta " + (indice + 1);
+        if (pregunta.tipoRespuesta === "abierta") {
+            validarLargo(document.getElementById("pregunta-" + pregunta._id), etiqueta, 1,
+                "Responda la pregunta " + (indice + 1) + ".");
+        } else if (pregunta.tipoRespuesta === "unica") {
+            validarSeleccionUnica(document.getElementById("grupo-" + pregunta._id), etiqueta,
+                "Seleccione una opción en la pregunta " + (indice + 1) + ".");
+        } else {
+            validarGrupo(document.getElementById("grupo-" + pregunta._id), etiqueta, 1, pregunta.opciones.length,
+                "Marque al menos una opción en la pregunta " + (indice + 1) + ".", "");
+        }
+    });
 
     return listaErrores.length === 0;
 }
 
 
-// 9. Guardar borrador y remitir (RF-009)
-function guardarBorrador() {
-    // El borrador no exige todas las respuestas, pero la cantidad debe ser válida si se escribió
-    listaErrores = [];
-    if (inputCantidadEstudiantes.value.trim() !== "") {
-        validarCantidad();
-        if (listaErrores.length > 0) {
-            mostrarErrores();
-            return;
-        }
-    }
+// 10. Guardar borrador y remitir (RF-009)
 
-    formularioActual.respuestas = obtenerRespuestas();
-    if (formularioActual.estado === "borrador") {
-        formularioActual.estado = "en_registro";
-    }
-
-    // Más adelante, aquí se enviarán los datos al servidor con fetch
-    cargarFormulario(formularioActual, false);
-    mostrarExito("Borrador guardado", "Puede continuar con el formulario más tarde. Avance: " +
-        calcularProgreso(formularioActual.respuestas) + " %.");
+// Vuelve a pedir la lista y el formulario para mostrar lo que quedó guardado
+async function recargarDespuesDeGuardar(id) {
+    await cargarAsignados();
+    await cargarFormulario(id, false);
 }
 
-function remitirFormulario(evento) {
+// PATCH /respuestas-censo/:id: el borrador no exige todas las respuestas
+async function guardarBorrador() {
+    btnGuardarBorrador.disabled = true;
+    const resultado = await enviarAlServidor("PATCH", "/respuestas-censo/" + formularioActual._id,
+        { respuestas: obtenerRespuestas() });
+    btnGuardarBorrador.disabled = false;
+
+    if (resultado === null) {
+        return;                                   // el error ya se mostró
+    }
+
+    await recargarDespuesDeGuardar(resultado._id);
+    mostrarExito("Borrador guardado", "Puede continuar con el formulario más tarde. Avance: " +
+        resultado.progreso + " %.");
+}
+
+// Primero se guardan las respuestas (PATCH /:id) y luego se remite (PATCH /:id/enviar)
+async function remitirFormulario(evento) {
     evento.preventDefault();
     seIntentoEnviar = true;
 
@@ -436,20 +567,29 @@ function remitirFormulario(evento) {
         return;
     }
 
-    confirmarAccion("¿Remitir el formulario?", "Se enviará al técnico de la DAE para su revisión y ya no podrá modificarlo.", "Sí, remitir")
-        .then(function (resultado) {
-            if (resultado.isConfirmed) {
-                formularioActual.respuestas = obtenerRespuestas();
-                formularioActual.estado = "en_revision";      // RF-012: pasa a revisión
-                formularioActual.motivo = "";
-                cargarFormulario(formularioActual, false);
-                mostrarExito("Formulario remitido", "El técnico de la DAE revisará la información de " + centroActual.nombre + ".");
-            }
-        });
+    const confirmacion = await confirmarAccion("¿Remitir el formulario?",
+        "Se enviará al técnico de la DAE para su revisión y ya no podrá modificarlo.", "Sí, remitir");
+    if (confirmacion.isConfirmed === false) {
+        return;
+    }
+
+    btnRemitir.disabled = true;
+    const id = formularioActual._id;
+    let resultado = await enviarAlServidor("PATCH", "/respuestas-censo/" + id, { respuestas: obtenerRespuestas() });
+    if (resultado !== null) {
+        resultado = await enviarAlServidor("PATCH", "/respuestas-censo/" + id + "/enviar", {});
+    }
+    btnRemitir.disabled = false;
+
+    await recargarDespuesDeGuardar(id);
+    if (resultado !== null) {
+        mostrarExito("Formulario remitido", "El técnico de la DAE revisará la información de " +
+            resultado.centroEducativo.nombre + ".");
+    }
 }
 
 
-// 10. Mis centros (elementos creados con JS)
+// 11. Mis centros (elementos creados con JS)
 function mostrarMisCentros() {
     contenedorCentros.innerHTML = "";
 
@@ -466,7 +606,8 @@ function mostrarMisCentros() {
 
         const detalle = document.createElement("p");
         detalle.className = "texto-secundario small mb-3";
-        detalle.textContent = "Código " + centro.codigo + " · " + centro.tipo + " · " + centro.oferta;
+        detalle.textContent = "Código " + centro.codigoPresupuestario + " · " + nombresTipoCentro[centro.tipoCentro] +
+            " · " + centro.ofertaEducativa.join(", ");
 
         const boton = document.createElement("button");
         boton.type = "button";
@@ -474,7 +615,7 @@ function mostrarMisCentros() {
         boton.textContent = "Ver censos de este centro";
         boton.setAttribute("aria-label", "Ver censos de " + centro.nombre);
         boton.addEventListener("click", function () {
-            selectCentro.value = centro.id;
+            selectCentro.value = centro._id;
             cambiarCentro();
             selectCentro.focus();
         });
@@ -486,7 +627,7 @@ function mostrarMisCentros() {
 }
 
 
-// 11. Validación mientras se escribe
+// 12. Validación mientras se escribe
 function revalidar() {
     if (seIntentoEnviar === true) {
         validarFormulario();
@@ -495,17 +636,41 @@ function revalidar() {
 }
 
 
-// 12. Eventos
+// 13. Eventos
 selectCentro.addEventListener("change", cambiarCentro);
-inputObservaciones.addEventListener("input", actualizarContador);
 btnGuardarBorrador.addEventListener("click", guardarBorrador);
 formCensal.addEventListener("submit", remitirFormulario);
 formCensal.addEventListener("input", revalidar);
 formCensal.addEventListener("change", revalidar);
 
 
-// 13. Estado inicial
-completarDatosCensos();
-llenarSelectCentros();
-mostrarMisCentros();
-cambiarCentro();
+// 14. Estado inicial: solo los directores pueden usar esta pantalla
+async function iniciar() {
+    if (verificarSesion(["director"]) === false) {
+        return;
+    }
+
+    // Nombre de la sesión en el encabezado
+    const nombre = sessionStorage.getItem("sicenNombre");
+    textoNombreUsuario.textContent = "Dir. " + nombre;
+    textoInicialesUsuario.textContent = obtenerIniciales(nombre);
+
+    // Centros del director (RF-014)
+    const resultado = await pedirAlServidor("/centros-educativos/asignados");
+    if (resultado === null) {
+        return;
+    }
+    centros = resultado;
+
+    if (centros.length === 0) {
+        textoCantidadCentros.textContent = "Todavía no tiene centros educativos asignados. Comuníquese con la DAE.";
+        mostrarSinFormulario();
+        return;
+    }
+
+    llenarSelectCentros();
+    mostrarMisCentros();
+    cambiarCentro();
+}
+
+iniciar();

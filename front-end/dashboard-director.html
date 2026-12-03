@@ -58,7 +58,7 @@
                             <a class="nav-link" href="#misCentros">Mis Centros</a>
                         </li>
                         <li class="nav-item">
-                            <a class="nav-link" href="index.html">Cerrar sesión</a>
+                            <a class="nav-link" href="index.html" id="enlaceCerrarSesion">Cerrar sesión</a>
                         </li>
                     </ul>
 
@@ -69,11 +69,11 @@
                         </button>
                         <div class="datos-usuario">
                             <div>
-                                <p class="nombre-usuario">Dir. María Fernanda Rojas</p>
-                                <!--  JavaScript muestra aquí el centro seleccionado -->
-                                <p class="detalle-usuario" id="centroUsuario">Escuela República de Chile</p>
+                                <!--  JavaScript muestra aquí el nombre de la sesión y el centro seleccionado -->
+                                <p class="nombre-usuario" id="nombreUsuario"></p>
+                                <p class="detalle-usuario" id="centroUsuario"></p>
                             </div>
-                            <span class="avatar-iniciales" aria-hidden="true">MR</span>
+                            <span class="avatar-iniciales" aria-hidden="true" id="inicialesUsuario"></span>
                         </div>
                     </div>
                 </div>
@@ -160,75 +160,9 @@
                 <fieldset id="camposFormulario">
                     <legend class="visually-hidden">Preguntas del formulario censal</legend>
 
-                    <!--  Pregunta 1: número -->
-                    <div class="mb-4">
-                        <label for="cantidadEstudiantes" class="form-label">
-                            1. Cantidad total de estudiantes matriculados al inicio del ciclo lectivo
-                            <span class="obligatorio" aria-hidden="true">*</span>
-                        </label>
-                        <input type="number" id="cantidadEstudiantes" name="cantidadEstudiantes" class="form-control campo-numero" min="1" max="5000" inputmode="numeric" required
-                            aria-describedby="ayuda-cantidadEstudiantes error-cantidadEstudiantes">
-                        <div class="form-text" id="ayuda-cantidadEstudiantes">Ingrese el número total sumando todos los niveles vigentes (de 1 a 5000).</div>
-                        <div class="invalid-feedback" id="error-cantidadEstudiantes"></div>
-                    </div>
-
-                    <!--  Pregunta 2: selección múltiple -->
-                    <fieldset class="mb-4" aria-describedby="error-grupoNiveles">
-                        <legend class="form-label">
-                            2. Marque los niveles educativos que se imparten actualmente en el centro
-                            <span class="obligatorio" aria-hidden="true">*</span>
-                        </legend>
-                        <div class="d-flex flex-wrap gap-3" id="grupoNiveles">
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" name="niveles" id="nivelPreescolar" value="Preescolar">
-                                <label class="form-check-label" for="nivelPreescolar">Preescolar</label>
-                            </div>
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" name="niveles" id="nivelPrimaria" value="I y II Ciclo">
-                                <label class="form-check-label" for="nivelPrimaria">I y II Ciclo (Primaria)</label>
-                            </div>
-                            <div class="form-check">
-                                <input class="form-check-input" type="checkbox" name="niveles" id="nivelSecundaria" value="III Ciclo">
-                                <label class="form-check-label" for="nivelSecundaria">III Ciclo (Secundaria)</label>
-                            </div>
-                        </div>
-                        <div class="invalid-feedback" id="error-grupoNiveles"></div>
-                    </fieldset>
-
-                    <!--  Pregunta 3: selección única -->
-                    <fieldset class="mb-4" aria-describedby="error-grupoInternet">
-                        <legend class="form-label">
-                            3. ¿El centro educativo cuenta con acceso a internet en funcionamiento?
-                            <span class="obligatorio" aria-hidden="true">*</span>
-                        </legend>
-                        <div class="d-flex flex-wrap gap-3" id="grupoInternet">
-                            <div class="form-check">
-                                <input class="form-check-input" type="radio" name="internet" id="internetSi" value="Sí, acceso total institucional">
-                                <label class="form-check-label" for="internetSi">Sí, acceso total institucional</label>
-                            </div>
-                            <div class="form-check">
-                                <input class="form-check-input" type="radio" name="internet" id="internetParcial" value="Sí, acceso parcial">
-                                <label class="form-check-label" for="internetParcial">Sí, acceso parcial</label>
-                            </div>
-                            <div class="form-check">
-                                <input class="form-check-input" type="radio" name="internet" id="internetNo" value="No, sin conectividad">
-                                <label class="form-check-label" for="internetNo">No, sin conectividad</label>
-                            </div>
-                        </div>
-                        <div class="invalid-feedback" id="error-grupoInternet"></div>
-                    </fieldset>
-
-                    <!--  Pregunta 4: descripción abierta (opcional) -->
-                    <div class="mb-2">
-                        <label for="observaciones" class="form-label">
-                            4. Observaciones o condiciones generales adicionales de la matrícula
-                        </label>
-                        <textarea id="observaciones" name="observaciones" class="form-control" rows="3" maxlength="500"
-                            aria-describedby="contador-observaciones"></textarea>
-                        <div class="d-flex justify-content-end">
-                            <small id="contador-observaciones" class="texto-secundario">0 / 500</small>
-                        </div>
-                    </div>
+                    <!--  JavaScript crea las preguntas del formulario que envía el servidor:
+                          abierta = caja de texto, única = radios, múltiple = casillas -->
+                    <div id="contenedorPreguntas"></div>
                 </fieldset>
 
                 <!--  Botones -->
@@ -263,7 +197,7 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
     <script src="js/validaciones.js"></script>
-    <script src="js/datos-ejemplo.js"></script>
+    <script src="js/api.js"></script>
     <script src="js/dashboard-director.js"></script>
 </body>
 
