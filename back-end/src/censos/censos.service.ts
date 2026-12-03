@@ -15,6 +15,12 @@ import { CentroEducativo, CentroEducativoDocument } from '../centros-educativos/
 // Estados en los que se puede modificar la configuración (sección 5.5 del diseño)
 const ESTADOS_EDITABLES = ['borrador', 'pausado'];
 
+// Censos activos: los que los centros pueden ver (abiertos o pausados)
+const ESTADOS_ACTIVOS = ['abierto', 'pausado'];
+
+// Una respuesta cuenta como "recibida" cuando el director ya la envió al técnico al menos una vez
+const ESTADOS_RECIBIDA = ['en_revision', 'en_subsane', 'aceptado'];
+
 // Combinación de un centro y un formulario que le aplica (una RespuestaCenso)
 interface Asignacion {
   centro: CentroEducativoDocument;
@@ -35,6 +41,49 @@ export class CensosService {
   listar({ estado }: ListarCensosDto) {
     const filtro = estado ? { estado } : {};
     return this.censoModel.find(filtro).sort({ fechaApertura: -1 });
+  }
+
+  // RF-007: métricas del panel de administración (GET /censos/metricas)
+  // Incluye los censos vigentes (todos menos los borradores) con sus días restantes y respuestas.
+  async metricas() {
+    const vigentes = await this.censoModel.find({ estado: { $ne: 'borrador' } }).sort({ fechaCierre: 1 });
+    const respuestas = await this.respuestaModel
+      .find({ censo: { $in: vigentes.map((censo) => censo._id) } })
+      .select('censo centroEducativo estado');
+
+    const censos = vigentes.map((censo) => {
+      const delCenso = respuestas.filter((respuesta) => String(respuesta.censo) === String(censo._id));
+      return {
+        _id: censo._id,
+        nombre: censo.nombre,
+        estado: censo.estado,
+        fechaApertura: censo.fechaApertura,
+        fechaCierre: censo.fechaCierre,
+        diasRestantes: this.diasHasta(censo.fechaCierre),
+        respuestasRecibidas: delCenso.filter((respuesta) => ESTADOS_RECIBIDA.includes(respuesta.estado)).length,
+        respuestasEsperadas: delCenso.length,
+      };
+    });
+
+    // Las cifras de las tarjetas solo cuentan los censos activos
+    const activos = censos.filter((censo) => ESTADOS_ACTIVOS.includes(censo.estado));
+    const idsActivos = activos.map((censo) => String(censo._id));
+    const respuestasActivas = respuestas.filter((respuesta) => idsActivos.includes(String(respuesta.censo)));
+
+    const respuestasRecibidas = activos.reduce((total, censo) => total + censo.respuestasRecibidas, 0);
+    const respuestasEsperadas = activos.reduce((total, censo) => total + censo.respuestasEsperadas, 0);
+
+    return {
+      censosActivos: activos.length,
+      cierranEstaSemana: activos.filter((censo) => censo.diasRestantes >= 0 && censo.diasRestantes <= 7).length,
+      formulariosCreados: await this.formularioModel.countDocuments(),
+      formulariosPublicados: await this.formularioModel.countDocuments({ estado: 'publicado' }),
+      centrosConCensoActivo: new Set(respuestasActivas.map((respuesta) => String(respuesta.centroEducativo))).size,
+      respuestasRecibidas,
+      respuestasEsperadas,
+      porcentajeAvance: respuestasEsperadas === 0 ? 0 : Math.round((respuestasRecibidas / respuestasEsperadas) * 100),
+      censos,
+    };
   }
 
   // RF-005: un censo con sus formularios y sus centros asignados (GET /censos/:id)
@@ -236,6 +285,12 @@ export class CensosService {
   // Fecha de hoy en Costa Rica, como "AAAA-MM-DD" (en-CA usa ese formato)
   private hoy() {
     return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Costa_Rica' });
+  }
+
+  // Días que faltan desde hoy (Costa Rica) hasta la fecha; negativo si ya pasó
+  private diasHasta(fecha: Date) {
+    const milisegundosPorDia = 1000 * 60 * 60 * 24;
+    return Math.round((new Date(this.aTexto(fecha)).getTime() - new Date(this.hoy()).getTime()) / milisegundosPorDia);
   }
 
   // Date guardada → "AAAA-MM-DD" (las fechas se guardan a medianoche UTC)

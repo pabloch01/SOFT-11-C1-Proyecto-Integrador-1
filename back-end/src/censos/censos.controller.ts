@@ -22,6 +22,13 @@ export class CensosController {
     return this.censosService.listar(filtros);
   }
 
+  // GET /censos/metricas  (RF-007: métricas del panel de administración)
+  // Va ANTES de :id; si no, Nest tomaría "metricas" como si fuera un id.
+  @Get('metricas')
+  metricas() {
+    return this.censosService.metricas();
+  }
+
   // GET /censos/:id  (RF-005: censo con sus formularios y centros asignados)
   @Get(':id')
   buscarPorId(@Param('id') id: string) {
