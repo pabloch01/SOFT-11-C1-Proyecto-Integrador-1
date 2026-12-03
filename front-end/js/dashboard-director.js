@@ -2,7 +2,7 @@
 // El director elige uno de sus centros, ve los formularios que le asignaron en los censos,
 // completa cada uno con los datos precargados del centro y lo remite al técnico.
 // Las preguntas se crean con JS a partir del formulario que envía el servidor.
-// API_URL, la sesión y las peticiones vienen de api.js. Solo para directores.
+// API_URL, la sesión, las peticiones y obtenerIniciales vienen de api.js. Solo para directores.
 
 
 // 1. Selección de elementos del DOM
@@ -65,16 +65,6 @@ function buscarCentro(id) {
 function esSoloLectura(respuesta) {
     return respuesta.estado === "en_revision" || respuesta.estado === "aceptado" ||
         respuesta.censo.estado !== "abierto";
-}
-
-// "María Fernanda Rojas" → "MR" (primera y última palabra)
-function obtenerIniciales(nombre) {
-    const palabras = nombre.trim().split(" ");
-    let iniciales = palabras[0].charAt(0);
-    if (palabras.length > 1) {
-        iniciales = iniciales + palabras[palabras.length - 1].charAt(0);
-    }
-    return iniciales.toUpperCase();
 }
 
 

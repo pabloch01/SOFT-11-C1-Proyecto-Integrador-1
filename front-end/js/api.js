@@ -53,6 +53,16 @@ function verificarSesion(rolesPermitidos) {
     return true;
 }
 
+// Iniciales para el avatar del encabezado: "María Fernanda Rojas" → "MR" (primera y última palabra)
+function obtenerIniciales(nombre) {
+    const palabras = nombre.trim().split(" ");
+    let iniciales = palabras[0].charAt(0);
+    if (palabras.length > 1) {
+        iniciales = iniciales + palabras[palabras.length - 1].charAt(0);
+    }
+    return iniciales.toUpperCase();
+}
+
 // Encabezados de cada petición: el token y, si se envía un cuerpo, el tipo JSON
 function crearEncabezados(conCuerpo) {
     const encabezados = { Authorization: "Bearer " + obtenerToken() };
