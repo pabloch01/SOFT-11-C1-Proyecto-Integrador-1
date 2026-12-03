@@ -8,14 +8,22 @@ import { Colaborador, ColaboradorDocument, MAXIMO_CENTROS_DIRECTOR } from './sch
 import { CrearColaboradorDto } from './dto/crear-colaborador.dto';
 import { ActualizarColaboradorDto } from './dto/actualizar-colaborador.dto';
 import { ListarColaboradoresDto } from './dto/listar-colaboradores.dto';
+import { CentrosEducativosService } from '../centros-educativos/centros-educativos.service';
 
 @Injectable()
 export class ColaboradoresService {
-  constructor(@InjectModel(Colaborador.name) private readonly colaboradorModel: Model<Colaborador>) {}
+  constructor(
+    @InjectModel(Colaborador.name) private readonly colaboradorModel: Model<Colaborador>,
+    // Servicio de la otra colección: revisa que los centros asignados existan
+    private readonly centrosEducativosService: CentrosEducativosService,
+  ) {}
 
   // RF-004: registrar un colaborador con su rol (POST /colaboradores)
   async crear(datos: CrearColaboradorDto) {
     this.validarCorreoSegunRol(datos.rol, datos.correo);
+    if (datos.rol === 'director') {
+      await this.centrosEducativosService.verificarExisten(datos.centrosAsignados ?? []);
+    }
 
     // Cada rol guarda solo lo que le corresponde
     const colaborador = new this.colaboradorModel({
@@ -64,6 +72,9 @@ export class ColaboradoresService {
     // Con el documento completo se revisan las reglas que dependen del rol
     this.validarCorreoSegunRol(colaborador.rol, colaborador.correo);
     this.validarAsignacionSegunRol(colaborador);
+    if (colaborador.rol === 'director') {
+      await this.centrosEducativosService.verificarExisten(colaborador.centrosAsignados.map((centro) => String(centro)));
+    }
 
     if (colaborador.rol === 'administrador_general') {
       colaborador.contrasenaHash = undefined;
