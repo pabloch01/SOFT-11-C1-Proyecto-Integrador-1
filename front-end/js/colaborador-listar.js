@@ -3,6 +3,7 @@
 //   Técnico → provincias (RF-008)
 //   Director → de 1 a 3 centros educativos (RF-014)
 //   Administrador general → sin asignación; correo @mep.go.cr (RF-016)
+// Los colaboradores se leen, registran y modifican en el servidor (API_URL viene de api.js)
 
 
 // 1. Selección de elementos del DOM
@@ -28,7 +29,7 @@ const btnCancelar = document.getElementById("btnCancelar");
 const btnGuardar = document.getElementById("btnGuardar");
 
 
-// 2. Datos de ejemplo (los centros vienen de datos-ejemplo.js; más adelante, del servidor)
+// 2. Datos (los colaboradores vienen del servidor; los centros, por ahora, de datos-ejemplo.js)
 const provincias = ["San José", "Alajuela", "Cartago", "Heredia", "Guanacaste", "Puntarenas", "Limón"];
 
 // Los centros vienen de datos-ejemplo.js para que coincidan con las demás pantallas
@@ -42,34 +43,19 @@ const nombresRoles = {
 
 const MAXIMO_CENTROS_DIRECTOR = 3;
 
-let colaboradores = [
-    { id: 1, nombre: "Ana Lucía Vargas", correo: "ana.vargas@mep.go.cr", rol: "tecnico", zonas: ["San José", "Cartago"], centrosAsignados: [] },
-    { id: 2, nombre: "Carlos Mora Solís", correo: "carlos.mora@mep.go.cr", rol: "tecnico", zonas: ["Alajuela", "Heredia"], centrosAsignados: [] },
-    { id: 3, nombre: "María Fernanda Rojas", correo: "mfrojas@gmail.com", rol: "director", zonas: [], centrosAsignados: [5, 4] },
-    { id: 4, nombre: "José Pablo Solano", correo: "jose.solano@mep.go.cr", rol: "administrador_general", zonas: [], centrosAsignados: [] }
-];
-
-let siguienteId = 5;
-let idEnEdicion = null;      // colaborador cargado en el formulario (null = registro nuevo)
+let colaboradores = [];                // se llena con la respuesta del servidor
+let colaboradorEnEdicion = null;       // colaborador cargado en el formulario (null = registro nuevo)
+let idEnEdicion = null;                // su _id de MongoDB (null = registro nuevo)
 
 
 // 3. Utilidades
-function buscarColaborador(id) {
-    for (const colaborador of colaboradores) {
-        if (colaborador.id === id) {
-            return colaborador;
-        }
-    }
-    return null;
-}
-
 function nombreCentro(id) {
     for (const centro of centros) {
-        if (centro.id === id) {
+        if (String(centro.id) === String(id)) {
             return centro.nombre;
         }
     }
-    return "";
+    return "Centro no disponible";       // los centros reales llegarán con su propia colección
 }
 
 // Texto de la columna "Provincias / centros educativos"
@@ -99,14 +85,14 @@ function describirAsignacion(colaborador) {
 // 4. Tabla de colaboradores (elementos creados con JS)
 function crearFilaColaborador(colaborador) {
     const fila = document.createElement("tr");
-    if (colaborador.id === idEnEdicion) {
+    if (colaborador._id === idEnEdicion) {
         fila.classList.add("fila-seleccionada");
     }
 
     const celdaNombre = document.createElement("th");
     celdaNombre.scope = "row";
     celdaNombre.textContent = colaborador.nombre;
-    if (colaborador.id === idEnEdicion) {
+    if (colaborador._id === idEnEdicion) {
         const marca = document.createElement("span");
         marca.className = "d-block small";
         marca.textContent = "En edición";
@@ -138,7 +124,7 @@ function crearFilaColaborador(colaborador) {
     btnGestionar.textContent = "Gestionar";
     btnGestionar.setAttribute("aria-label", "Gestionar a " + colaborador.nombre);
     btnGestionar.addEventListener("click", function () {
-        cargarColaborador(colaborador.id, true);
+        cargarColaborador(colaborador, true);
     });
     celdaAcciones.appendChild(btnGestionar);
 
@@ -146,10 +132,10 @@ function crearFilaColaborador(colaborador) {
     return fila;
 }
 
-// Muestra los colaboradores que cumplen la búsqueda y el filtro de rol
+// Muestra los colaboradores que cumplen la búsqueda.
+// El filtro de rol ya lo aplicó el servidor (GET /colaboradores?rol=...).
 function mostrarColaboradores() {
     const textoBuscado = inputBuscarColaborador.value.trim().toLowerCase();
-    const rolFiltrado = selectFiltroRol.value;
     let cantidadMostrada = 0;
 
     cuerpoTablaColaboradores.innerHTML = "";
@@ -157,9 +143,8 @@ function mostrarColaboradores() {
     for (const colaborador of colaboradores) {
         const coincideTexto = colaborador.nombre.toLowerCase().includes(textoBuscado) ||
             colaborador.correo.toLowerCase().includes(textoBuscado);
-        const coincideRol = rolFiltrado === "" || colaborador.rol === rolFiltrado;
 
-        if (coincideTexto && coincideRol) {
+        if (coincideTexto) {
             cuerpoTablaColaboradores.appendChild(crearFilaColaborador(colaborador));
             cantidadMostrada++;
         }
@@ -176,6 +161,50 @@ function mostrarColaboradores() {
     }
 
     textoResumenColaboradores.textContent = cantidadMostrada + " colaborador(es) en este listado";
+}
+
+// Muestra un mensaje en la tabla (cargando o error de conexión)
+function mostrarMensajeTabla(texto) {
+    cuerpoTablaColaboradores.innerHTML = "";
+    const fila = document.createElement("tr");
+    const celda = document.createElement("td");
+    celda.colSpan = 5;
+    celda.className = "text-center texto-secundario";
+    celda.textContent = texto;
+    fila.appendChild(celda);
+    cuerpoTablaColaboradores.appendChild(fila);
+    textoResumenColaboradores.textContent = "";
+}
+
+// Pide la lista al servidor (GET /colaboradores, con ?rol= si hay filtro).
+// Devuelve true si se cargó y false si no hubo conexión o el servidor la rechazó.
+async function cargarColaboradores() {
+    let url = API_URL + "/colaboradores";
+    if (selectFiltroRol.value !== "") {
+        url = url + "?rol=" + encodeURIComponent(selectFiltroRol.value);
+    }
+
+    mostrarMensajeTabla("Cargando colaboradores...");
+
+    try {
+        const respuesta = await fetch(url);
+        const resultado = await respuesta.json();
+
+        if (respuesta.ok === false) {
+            mostrarMensajeTabla("No se pudo cargar la lista de colaboradores.");
+            mostrarErrorServidor(resultado);
+            return false;
+        }
+
+        colaboradores = resultado;
+        mostrarColaboradores();
+        return true;
+
+    } catch (error) {
+        mostrarMensajeTabla("No se pudo conectar con el servidor.");
+        mostrarErrorConexion();
+        return false;
+    }
 }
 
 
@@ -309,10 +338,10 @@ function necesitaContrasena() {
     if (rol !== "tecnico" && rol !== "director") {
         return false;
     }
-    if (idEnEdicion === null) {
+    if (colaboradorEnEdicion === null) {
         return true;
     }
-    return buscarColaborador(idEnEdicion).rol === "administrador_general";
+    return colaboradorEnEdicion.rol === "administrador_general";
 }
 
 function mostrarCampoContrasena() {
@@ -381,9 +410,9 @@ function cambiarRol() {
 
 
 // 6. Validación
+// El correo único lo revisa el servidor (responde 409 si ya existe)
 function validarCorreo() {
     const rol = selectRolColaborador.value;
-    const correo = inputCorreoColaborador.value.trim().toLowerCase();
 
     if (rol === "administrador_general") {
         validarConRegex(inputCorreoColaborador, "Correo electrónico", regexCorreoMep,
@@ -393,16 +422,6 @@ function validarCorreo() {
         validarConRegex(inputCorreoColaborador, "Correo electrónico", regexCorreo,
             "Escriba el correo del colaborador.",
             "Revise el correo: debe tener el formato nombre@dominio.com.");
-    }
-
-    // El correo es único: no puede pertenecer a otro colaborador
-    if (inputCorreoColaborador.classList.contains("is-valid")) {
-        for (const colaborador of colaboradores) {
-            if (colaborador.correo.toLowerCase() === correo && colaborador.id !== idEnEdicion) {
-                marcarError(inputCorreoColaborador, "Correo electrónico",
-                    "Este correo ya está registrado para " + colaborador.nombre + ". Use otro correo.");
-            }
-        }
     }
 }
 
@@ -450,14 +469,15 @@ function validarFormulario() {
 
 
 // 7. Cargar, registrar y guardar
-function cargarColaborador(id, enfocar) {
-    const colaborador = buscarColaborador(id);
+// Recibe el colaborador tal como lo devolvió el servidor
+function cargarColaborador(colaborador, enfocar) {
     const centrosMarcados = [];
     for (const idCentro of colaborador.centrosAsignados) {
         centrosMarcados.push(idCentro);
     }
 
-    idEnEdicion = id;
+    colaboradorEnEdicion = colaborador;
+    idEnEdicion = colaborador._id;
     seIntentoEnviar = false;
     limpiarValidacion(formColaborador);
 
@@ -478,6 +498,7 @@ function cargarColaborador(id, enfocar) {
 }
 
 function nuevoColaborador() {
+    colaboradorEnEdicion = null;
     idEnEdicion = null;
     seIntentoEnviar = false;
     formColaborador.reset();
@@ -507,7 +528,32 @@ function obtenerValoresMarcados(idGrupo) {
     return valores;
 }
 
-function guardarColaborador(evento) {
+// Arma los datos que se envían: solo los campos que aplican al rol
+function armarDatosColaborador() {
+    const rol = selectRolColaborador.value;
+    const datos = {
+        nombre: inputNombreColaborador.value.trim(),
+        correo: inputCorreoColaborador.value.trim().toLowerCase(),
+        rol: rol
+    };
+
+    if (rol === "tecnico") {
+        datos.zonas = obtenerValoresMarcados("grupoProvincias");
+    } else if (rol === "director") {
+        datos.centrosAsignados = obtenerValoresMarcados("grupoCentros");
+    }
+
+    // La contraseña temporal se envía al servidor y nunca se guarda en el navegador
+    const inputContrasena = document.getElementById("contrasenaTemporal");
+    if (inputContrasena !== null) {
+        datos.contrasena = inputContrasena.value;
+    }
+
+    return datos;
+}
+
+// Registra (POST) o guarda los cambios (PATCH) en el servidor
+async function guardarColaborador(evento) {
     evento.preventDefault();
     seIntentoEnviar = true;
 
@@ -516,49 +562,49 @@ function guardarColaborador(evento) {
         return;
     }
 
-    const rol = selectRolColaborador.value;
-    const centrosElegidos = [];
-    for (const valor of obtenerValoresMarcados("grupoCentros")) {
-        centrosElegidos.push(Number(valor));
-    }
-
-    const datos = {
-        nombre: inputNombreColaborador.value.trim(),
-        correo: inputCorreoColaborador.value.trim().toLowerCase(),
-        rol: rol,
-        zonas: obtenerValoresMarcados("grupoProvincias"),
-        centrosAsignados: centrosElegidos
-    };
-
-    // Más adelante, aquí se enviarán los datos al servidor con fetch
-    // (la contraseña temporal se envía al servidor y nunca se guarda en el navegador)
+    const datos = armarDatosColaborador();
+    let url = API_URL + "/colaboradores";
+    let metodo = "POST";
     let titulo = "Colaborador registrado";
-    if (idEnEdicion === null) {
-        datos.id = siguienteId;
-        siguienteId++;
-        colaboradores.push(datos);
-    } else {
+    if (idEnEdicion !== null) {
+        url = url + "/" + idEnEdicion;
+        metodo = "PATCH";
         titulo = "Cambios guardados";
-        const colaborador = buscarColaborador(idEnEdicion);
-        colaborador.nombre = datos.nombre;
-        colaborador.correo = datos.correo;
-        colaborador.rol = datos.rol;
-        colaborador.zonas = datos.zonas;
-        colaborador.centrosAsignados = datos.centrosAsignados;
-        datos.id = idEnEdicion;
     }
 
-    mostrarExito(titulo, datos.nombre + " quedó registrado(a) como " + nombresRoles[rol].toLowerCase() + ".")
-        .then(function () {
-            cargarColaborador(datos.id, true);
+    btnGuardar.disabled = true;              // evita enviar dos veces el mismo formulario
+
+    try {
+        const respuesta = await fetch(url, {
+            method: metodo,
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(datos)
         });
+        const resultado = await respuesta.json();
+
+        if (respuesta.ok === false) {
+            mostrarErrorServidor(resultado);
+            return;
+        }
+
+        // El mensaje usa lo que devolvió el servidor, no lo que se escribió en el formulario
+        await mostrarExito(titulo, resultado.nombre + " quedó registrado(a) como " +
+            nombresRoles[resultado.rol].toLowerCase() + ".");
+        await cargarColaboradores();
+        cargarColaborador(resultado, true);
+
+    } catch (error) {
+        mostrarErrorConexion();
+    } finally {
+        btnGuardar.disabled = false;
+    }
 }
 
 function cancelar() {
-    if (idEnEdicion === null) {
+    if (colaboradorEnEdicion === null) {
         nuevoColaborador();
     } else {
-        cargarColaborador(idEnEdicion, true);    // vuelve a los datos guardados
+        cargarColaborador(colaboradorEnEdicion, true);    // vuelve a los datos guardados
     }
 }
 
@@ -573,7 +619,7 @@ function revalidar() {
 
 // 9. Eventos
 inputBuscarColaborador.addEventListener("input", mostrarColaboradores);
-selectFiltroRol.addEventListener("change", mostrarColaboradores);
+selectFiltroRol.addEventListener("change", cargarColaboradores);
 btnRegistrar.addEventListener("click", nuevoColaborador);
 selectRolColaborador.addEventListener("change", cambiarRol);
 btnCancelar.addEventListener("click", cancelar);
@@ -583,5 +629,14 @@ formColaborador.addEventListener("input", revalidar);
 formColaborador.addEventListener("change", revalidar);
 
 
-// 10. Estado inicial: se muestra la gestión del primer colaborador, como en el prototipo
-cargarColaborador(1, false);
+// 10. Estado inicial: se pide la lista al servidor y se muestra el primer colaborador
+async function iniciar() {
+    const cargo = await cargarColaboradores();
+    if (cargo === true && colaboradores.length > 0) {
+        cargarColaborador(colaboradores[0], false);
+    } else {
+        nuevoColaborador();
+    }
+}
+
+iniciar();
