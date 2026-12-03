@@ -1,12 +1,18 @@
 // Controlador de colaboradores: cada ruta responde a un requerimiento.
 // Recibe la petición, toma los datos y llama al servicio. No tiene consultas.
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ColaboradoresService } from './colaboradores.service';
 import { CrearColaboradorDto } from './dto/crear-colaborador.dto';
 import { ActualizarColaboradorDto } from './dto/actualizar-colaborador.dto';
 import { ListarColaboradoresDto } from './dto/listar-colaboradores.dto';
+import { JwtGuard } from '../common/guards/jwt.guard';
+import { RolesGuard } from '../common/guards/roles.guard';
+import { Roles } from '../common/decorators/roles.decorator';
 
+// Todas las rutas exigen token (JwtGuard) y rol de administrador general (RolesGuard)
 @Controller('colaboradores')
+@UseGuards(JwtGuard, RolesGuard)
+@Roles('administrador_general')
 export class ColaboradoresController {
   constructor(private readonly colaboradoresService: ColaboradoresService) {}
 
