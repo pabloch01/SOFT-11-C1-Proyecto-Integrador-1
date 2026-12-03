@@ -2,7 +2,10 @@
 // Se crea al configurar el censo (un documento por cada centro y formulario aplicable) y luego
 // el director lo completa y el técnico lo revisa (RF-009 a RF-012).
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, Types } from 'mongoose';
+// Schema de mongoose (renombrado para no chocar con el decorador @Schema de NestJS).
+// En @Prop se usa MongooseSchema.Types.ObjectId: con Types.ObjectId, Mongoose 9 guarda el campo
+// como "Mixed" y no convierte los textos de las búsquedas en ObjectId (las búsquedas no encuentran nada).
+import { HydratedDocument, Schema as MongooseSchema, Types } from 'mongoose';
 
 // Estados de la respuesta (RF-012)
 export const ESTADOS_RESPUESTA = ['borrador', 'en_registro', 'en_revision', 'en_subsane', 'aceptado'];
@@ -11,7 +14,7 @@ export const ESTADOS_RESPUESTA = ['borrador', 'en_registro', 'en_revision', 'en_
 @Schema({ _id: false })
 export class RespuestaPregunta {
   // _id de la pregunta dentro del formulario
-  @Prop({ type: Types.ObjectId, required: true })
+  @Prop({ type: MongooseSchema.Types.ObjectId, required: true })
   preguntaId: Types.ObjectId;
 
   // 1 valor en preguntas abiertas y de selección única; 1 o más en selección múltiple
@@ -23,13 +26,13 @@ export const RespuestaPreguntaSchema = SchemaFactory.createForClass(RespuestaPre
 
 @Schema()
 export class RespuestaCenso {
-  @Prop({ type: Types.ObjectId, ref: 'Censo', required: true })
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'Censo', required: true })
   censo: Types.ObjectId;
 
-  @Prop({ type: Types.ObjectId, ref: 'Formulario', required: true })
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'Formulario', required: true })
   formulario: Types.ObjectId;
 
-  @Prop({ type: Types.ObjectId, ref: 'CentroEducativo', required: true })
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'CentroEducativo', required: true })
   centroEducativo: Types.ObjectId;
 
   // Vacío al asignar el censo
@@ -43,10 +46,10 @@ export class RespuestaCenso {
   @Prop({ trim: true, minlength: 20 })
   motivoSubsane?: string;
 
-  @Prop({ type: Types.ObjectId, ref: 'Colaborador' })
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'Colaborador' })
   completadoPor?: Types.ObjectId;
 
-  @Prop({ type: Types.ObjectId, ref: 'Colaborador' })
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'Colaborador' })
   revisadoPor?: Types.ObjectId;
 
   @Prop()

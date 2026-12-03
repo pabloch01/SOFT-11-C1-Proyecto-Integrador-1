@@ -1,6 +1,9 @@
 // Esquema "Formulario": un formulario censal con sus preguntas embebidas (RF-001 a RF-003)
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
-import { HydratedDocument, Types } from 'mongoose';
+// Schema de mongoose (renombrado para no chocar con el decorador @Schema de NestJS).
+// En @Prop se usa MongooseSchema.Types.ObjectId: con Types.ObjectId, Mongoose 9 guarda el campo
+// como "Mixed" y no convierte los textos de las búsquedas en ObjectId (las búsquedas no encuentran nada).
+import { HydratedDocument, Schema as MongooseSchema, Types } from 'mongoose';
 import { OFERTAS_EDUCATIVAS } from '../../centros-educativos/schemas/centro-educativo.schema';
 
 // Valores permitidos
@@ -69,7 +72,7 @@ export class Formulario {
   estado: string;
 
   // Administrador que lo creó (relación "crear"). Se toma del token, no del cuerpo de la petición.
-  @Prop({ type: Types.ObjectId, ref: 'Colaborador', required: true })
+  @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'Colaborador', required: true })
   creadoPor: Types.ObjectId;
 
   @Prop({ default: Date.now })
