@@ -1,6 +1,6 @@
 // Servicio: contiene la LÓGICA y las consultas a la base de datos.
 // El controlador solo recibe la solicitud y llama a estos métodos.
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { isValidObjectId, Model } from 'mongoose';
 import { Formulario, FormularioDocument } from './schemas/formulario.schema';
@@ -9,10 +9,15 @@ import { ActualizarFormularioDto } from './dto/actualizar-formulario.dto';
 import { ListarFormulariosDto } from './dto/listar-formularios.dto';
 import { PreguntaDto } from './dto/pregunta.dto';
 import { UsuarioSesion } from '../common/decorators/usuario.decorator';
+import { Censo } from '../censos/schemas/censo.schema';
 
 @Injectable()
 export class FormulariosService {
-  constructor(@InjectModel(Formulario.name) private readonly formularioModel: Model<Formulario>) {}
+  constructor(
+    @InjectModel(Formulario.name) private readonly formularioModel: Model<Formulario>,
+    // Se consulta para saber si el formulario está incluido en algún censo
+    @InjectModel(Censo.name) private readonly censoModel: Model<Censo>,
+  ) {}
 
   // RF-001 y RF-005: listar los formularios, con filtros opcionales (GET /formularios?estado=&oferta=)
   // Sin las preguntas: la lista solo necesita los datos generales (las preguntas se piden por id)
@@ -61,6 +66,15 @@ export class FormulariosService {
       throw new NotFoundException('Formulario no encontrado.');
     }
 
+    // Si ya está en un censo, sus preguntas, ofertas y estado no pueden cambiar:
+    // las respuestas de los centros dependen de ellos. El nombre y la descripción sí.
+    const cambiaContenido = datos.preguntas || datos.ofertasAplicables || datos.estado;
+    if (cambiaContenido && (await this.estaEnCenso(id))) {
+      throw new ConflictException(
+        'El formulario está incluido en un censo: solo se pueden cambiar su nombre y su descripción.',
+      );
+    }
+
     const { preguntas, ...cambios } = datos;
     formulario.set(cambios);
     if (preguntas) {
@@ -75,12 +89,19 @@ export class FormulariosService {
   // RF-002: eliminar un formulario (DELETE /formularios/:id)
   async eliminar(id: string) {
     this.validarId(id);
-    // Cuando exista la colección Censo, aquí se responderá 409 si el formulario está incluido en un censo
+    if (await this.estaEnCenso(id)) {
+      throw new ConflictException('El formulario está incluido en un censo y no se puede eliminar.');
+    }
     const formulario = await this.formularioModel.findByIdAndDelete(id);
     if (!formulario) {
       throw new NotFoundException('Formulario no encontrado.');
     }
     return { mensaje: `Se eliminó el formulario "${formulario.nombre}".` };
+  }
+
+  // true si algún censo incluye este formulario
+  private async estaEnCenso(id: string) {
+    return (await this.censoModel.exists({ formularios: id })) !== null;
   }
 
   // Las preguntas abiertas no llevan opciones; las de selección se guardan sin espacios a los lados
