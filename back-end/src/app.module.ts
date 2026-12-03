@@ -5,6 +5,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { ColaboradoresModule } from './colaboradores/colaboradores.module';
 import { CentrosEducativosModule } from './centros-educativos/centros-educativos.module';
 import { AuthModule } from './auth/auth.module';
+import { FormulariosModule } from './formularios/formularios.module';
 
 @Module({
   imports: [
@@ -25,6 +26,8 @@ import { AuthModule } from './auth/auth.module';
     CentrosEducativosModule,
 
     AuthModule,
+
+    FormulariosModule,
 
     // Cada módulo de SICEN (colaboradores, centros-educativos, formularios, censos...)
     // se agrega aquí automáticamente al generarlo con: nest g resource <nombre> --no-spec

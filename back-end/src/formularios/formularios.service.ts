@@ -1,0 +1,114 @@
+// Servicio: contiene la LÓGICA y las consultas a la base de datos.
+// El controlador solo recibe la solicitud y llama a estos métodos.
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { isValidObjectId, Model } from 'mongoose';
+import { Formulario, FormularioDocument } from './schemas/formulario.schema';
+import { CrearFormularioDto } from './dto/crear-formulario.dto';
+import { ActualizarFormularioDto } from './dto/actualizar-formulario.dto';
+import { ListarFormulariosDto } from './dto/listar-formularios.dto';
+import { PreguntaDto } from './dto/pregunta.dto';
+import { UsuarioSesion } from '../common/decorators/usuario.decorator';
+
+@Injectable()
+export class FormulariosService {
+  constructor(@InjectModel(Formulario.name) private readonly formularioModel: Model<Formulario>) {}
+
+  // RF-001 y RF-005: listar los formularios, con filtros opcionales (GET /formularios?estado=&oferta=)
+  // Sin las preguntas: la lista solo necesita los datos generales (las preguntas se piden por id)
+  listar({ estado, oferta }: ListarFormulariosDto) {
+    const filtro: Record<string, string> = {};
+    if (estado) {
+      filtro.estado = estado;
+    }
+    if (oferta) {
+      filtro.ofertasAplicables = oferta;           // busca la oferta dentro del arreglo
+    }
+    return this.formularioModel.find(filtro).select('-preguntas').sort({ nombre: 1 });
+  }
+
+  // RF-001 y RF-002: un formulario con sus preguntas (GET /formularios/:id)
+  async buscarPorId(id: string) {
+    this.validarId(id);
+    const formulario = await this.formularioModel.findById(id);
+    if (!formulario) {
+      throw new NotFoundException('Formulario no encontrado.');
+    }
+    return formulario;
+  }
+
+  // RF-001 y RF-003: crear un formulario con sus preguntas (POST /formularios)
+  async crear(datos: CrearFormularioDto, usuario: UsuarioSesion) {
+    const formulario = new this.formularioModel({
+      ...datos,
+      preguntas: this.prepararPreguntas(datos.preguntas),
+      creadoPor: usuario.sub,                      // el administrador de la sesión
+    });
+    await this.guardar(formulario);
+    return formulario;
+  }
+
+  // RF-002 y RF-003: modificar los datos o las preguntas (PATCH /formularios/:id)
+  async actualizar(id: string, datos: ActualizarFormularioDto) {
+    this.validarId(id);
+
+    if (Object.keys(datos).length === 0) {
+      throw new BadRequestException('Envíe al menos un campo para actualizar.');
+    }
+
+    const formulario = await this.formularioModel.findById(id);
+    if (!formulario) {
+      throw new NotFoundException('Formulario no encontrado.');
+    }
+
+    const { preguntas, ...cambios } = datos;
+    formulario.set(cambios);
+    if (preguntas) {
+      // La lista completa reemplaza a la anterior
+      formulario.set('preguntas', this.prepararPreguntas(preguntas));
+    }
+
+    await this.guardar(formulario);
+    return formulario;
+  }
+
+  // RF-002: eliminar un formulario (DELETE /formularios/:id)
+  async eliminar(id: string) {
+    this.validarId(id);
+    // Cuando exista la colección Censo, aquí se responderá 409 si el formulario está incluido en un censo
+    const formulario = await this.formularioModel.findByIdAndDelete(id);
+    if (!formulario) {
+      throw new NotFoundException('Formulario no encontrado.');
+    }
+    return { mensaje: `Se eliminó el formulario "${formulario.nombre}".` };
+  }
+
+  // Las preguntas abiertas no llevan opciones; las de selección se guardan sin espacios a los lados
+  private prepararPreguntas(preguntas: PreguntaDto[]) {
+    return preguntas.map((pregunta) => ({
+      ...pregunta,
+      texto: pregunta.texto.trim(),
+      opciones: pregunta.tipoRespuesta === 'abierta' ? [] : (pregunta.opciones ?? []).map((opcion) => String(opcion).trim()),
+    }));
+  }
+
+  // Guarda el documento y convierte los errores del esquema en 400 en lugar de 500
+  private async guardar(formulario: FormularioDocument) {
+    try {
+      await formulario.save();
+    } catch (error: any) {
+      if (error.name === 'ValidationError' || error.name === 'CastError') {
+        throw new BadRequestException(error.message);
+      }
+      throw error;
+    }
+  }
+
+  // Un _id de MongoDB tiene 24 caracteres hexadecimales.
+  // Sin esta validación, un id como "123" provoca un error 500.
+  private validarId(id: string) {
+    if (!isValidObjectId(id)) {
+      throw new BadRequestException('El identificador no es válido.');
+    }
+  }
+}
