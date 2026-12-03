@@ -6,6 +6,8 @@ import { ColaboradoresModule } from './colaboradores/colaboradores.module';
 import { CentrosEducativosModule } from './centros-educativos/centros-educativos.module';
 import { AuthModule } from './auth/auth.module';
 import { FormulariosModule } from './formularios/formularios.module';
+import { CensosModule } from './censos/censos.module';
+import { RespuestasCensoModule } from './respuestas-censo/respuestas-censo.module';
 
 @Module({
   imports: [
@@ -28,6 +30,10 @@ import { FormulariosModule } from './formularios/formularios.module';
     AuthModule,
 
     FormulariosModule,
+
+    CensosModule,
+
+    RespuestasCensoModule,
 
     // Cada módulo de SICEN (colaboradores, centros-educativos, formularios, censos...)
     // se agrega aquí automáticamente al generarlo con: nest g resource <nombre> --no-spec
