@@ -113,14 +113,67 @@
             <!--  Contenido principal -->
             <main id="contenido" class="contenido-principal" tabindex="-1">
 
+                <!--  Búsqueda, filtro y botón para un formulario nuevo -->
+                <div class="d-flex flex-column flex-lg-row gap-3 mb-3">
+                    <div class="campo-busqueda busqueda-corta flex-grow-1">
+                        <label for="buscarFormulario" class="visually-hidden">Buscar formulario por nombre</label>
+                        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                        <input type="search" id="buscarFormulario" class="form-control" placeholder="Buscar formulario…">
+                    </div>
+                    <div>
+                        <label for="filtroEstadoFormulario" class="visually-hidden">Filtrar por estado</label>
+                        <select id="filtroEstadoFormulario" class="form-select">
+                            <option value="">Estado: Todos</option>
+                            <option value="borrador">Estado: Borrador</option>
+                            <option value="publicado">Estado: Publicado</option>
+                        </select>
+                    </div>
+                    <button type="button" id="btnNuevoFormulario" class="btn btn-primary ms-lg-auto">
+                        <i class="fa-solid fa-plus me-1" aria-hidden="true"></i> Nuevo formulario
+                    </button>
+                </div>
+
+                <!--  Formularios creados (RF-002: consultar, modificar y eliminar) -->
+                <section class="contenedor-tabla mb-4" aria-labelledby="tituloListaFormularios">
+                    <h2 class="visually-hidden" id="tituloListaFormularios">Formularios creados</h2>
+                    <div class="table-responsive">
+                        <table class="table tabla-sicen table-striped">
+                            <caption class="visually-hidden">Formularios creados con su estado, ofertas educativas, cantidad de preguntas y fecha de creación</caption>
+                            <thead>
+                                <tr>
+                                    <th scope="col">Nombre</th>
+                                    <th scope="col">Estado</th>
+                                    <th scope="col">Ofertas educativas</th>
+                                    <th scope="col">Preguntas</th>
+                                    <th scope="col">Creado</th>
+                                    <th scope="col" class="text-end">Acciones</th>
+                                </tr>
+                            </thead>
+                            <!--  JavaScript crea una fila por cada formulario -->
+                            <tbody id="cuerpoTablaFormularios"></tbody>
+                        </table>
+                    </div>
+                    <p class="pie-tabla mb-0" id="resumenFormularios" aria-live="polite"></p>
+                </section>
+
+                <!--  Constructor: crea un formulario nuevo o modifica el seleccionado en la tabla -->
+                <h2 class="titulo-seccion mb-1" id="tituloConstructor" tabindex="-1">Nuevo formulario</h2>
                 <p class="texto-secundario">
                     Los campos marcados con <span class="obligatorio" aria-hidden="true">*</span>
                     <span class="visually-hidden">asterisco</span> son obligatorios.
                 </p>
 
+                <!--  Aviso: el formulario ya está en un censo (solo se pueden cambiar el nombre y la descripción) -->
+                <div class="aviso-informativo mb-3 d-none" id="avisoEnUso" role="note">
+                    <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                    <p class="mb-0">Este formulario está incluido en un censo. Solo se pueden cambiar su nombre y su
+                        descripción: sus preguntas, ofertas y estado quedan bloqueados para no afectar las respuestas
+                        de los centros educativos.</p>
+                </div>
+
                 <!--  Datos generales del formulario (RF-001) -->
                 <form id="formFormulario" class="panel mb-4" novalidate aria-labelledby="tituloDatosGenerales">
-                    <h2 class="titulo-seccion" id="tituloDatosGenerales">Datos generales</h2>
+                    <h3 class="titulo-seccion" id="tituloDatosGenerales">Datos generales</h3>
 
                     <div class="row g-3">
                         <!--  Plantilla: permite crear el formulario desde cero o a partir de otro -->
@@ -198,9 +251,9 @@
 
                 <!--  Preguntas agregadas (RF-001, RF-003) -->
                 <section class="mb-4" aria-labelledby="tituloPreguntas">
-                    <h2 class="titulo-seccion" id="tituloPreguntas">
+                    <h3 class="titulo-seccion" id="tituloPreguntas">
                         Preguntas agregadas (<span id="cantidadPreguntas">0</span>)
-                    </h2>
+                    </h3>
 
                     <!--  JavaScript crea una tarjeta por cada pregunta -->
                     <div id="listaPreguntas"></div>
@@ -213,7 +266,7 @@
 
                 <!--  Nueva pregunta: es un formulario aparte porque se valida por separado -->
                 <form id="formPregunta" class="panel panel-suave mb-4" novalidate aria-labelledby="tituloNuevaPregunta">
-                    <h2 class="titulo-seccion" id="tituloNuevaPregunta">Nueva pregunta</h2>
+                    <h3 class="titulo-seccion" id="tituloNuevaPregunta">Nueva pregunta</h3>
 
                     <div class="row g-3">
                         <div class="col-12 col-lg-8">
