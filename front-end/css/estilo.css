@@ -502,15 +502,17 @@ textarea.form-control {
     color: var(--azul-francia);
 }
 
-/* En revisión: fondo Azul Real, texto blanco (12.56:1) */
-.badge-en-revision {
+/* En revisión y formulario en uso en un censo: fondo Azul Real, texto blanco (12.56:1) */
+.badge-en-revision,
+.badge-en-uso {
     background-color: var(--azul-real);
     color: var(--blanco);
 }
 
-/* Abierto y Aceptado: fondo Azul Francia, texto blanco (9.29:1) */
+/* Abierto, Aceptado y Publicado (formularios): fondo Azul Francia, texto blanco (9.29:1) */
 .badge-abierto,
-.badge-aceptado {
+.badge-aceptado,
+.badge-publicado {
     background-color: var(--azul-francia);
     color: var(--blanco);
 }
@@ -530,8 +532,10 @@ textarea.form-control {
 
 /* En modo oscuro los badges azules llevan borde para separarse del fondo */
 [data-bs-theme="dark"] .badge-en-revision,
+[data-bs-theme="dark"] .badge-en-uso,
 [data-bs-theme="dark"] .badge-abierto,
 [data-bs-theme="dark"] .badge-aceptado,
+[data-bs-theme="dark"] .badge-publicado,
 [data-bs-theme="dark"] .badge-cerrado {
     border-color: var(--gris-claro);
 }

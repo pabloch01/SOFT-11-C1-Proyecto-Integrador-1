@@ -239,7 +239,8 @@ const nombresEstados = {
     aceptado: "Aceptado",
     abierto: "Abierto",
     pausado: "Pausado",
-    cerrado: "Cerrado"
+    cerrado: "Cerrado",
+    publicado: "Publicado"      // estado de los formularios
 };
 
 function crearBadgeEstado(estado) {
