@@ -5,14 +5,17 @@
 // Estas versiones solo revisan el arreglo cuando llega; si no llega, lo reportan las demás reglas.
 import { ValidateBy, ValidationOptions } from 'class-validator';
 
-// El arreglo no tiene valores repetidos
+// El arreglo no tiene valores repetidos.
+// Se compara sin espacios a los lados y sin distinguir mayúsculas: "Sí" y " sí" cuentan como repetidos
+// (igual que en el front-end).
 export function SinRepetidos(opciones?: ValidationOptions) {
   return ValidateBy(
     {
       name: 'sinRepetidos',
       validator: {
         validate: (valor: unknown) =>
-          !Array.isArray(valor) || new Set(valor.map((elemento) => String(elemento))).size === valor.length,
+          !Array.isArray(valor) ||
+          new Set(valor.map((elemento) => String(elemento).trim().toLowerCase())).size === valor.length,
       },
     },
     opciones,
