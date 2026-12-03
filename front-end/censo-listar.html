@@ -72,7 +72,7 @@
                             </a>
                         </li>
                         <li>
-                            <a href="index.html">
+                            <a href="index.html" id="enlaceCerrarSesion">
                                 <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Cerrar sesión
                             </a>
                         </li>
@@ -163,7 +163,7 @@
                             <label for="nombreCenso" class="form-label">
                                 Nombre del censo <span class="obligatorio" aria-hidden="true">*</span>
                             </label>
-                            <input type="text" id="nombreCenso" name="nombreCenso" class="form-control" maxlength="80"
+                            <input type="text" id="nombreCenso" name="nombreCenso" class="form-control" maxlength="120"
                                 placeholder="Ej. Censo Matrícula Inicial 2027" required aria-describedby="error-nombreCenso">
                             <div class="invalid-feedback" id="error-nombreCenso"></div>
                         </div>
@@ -243,7 +243,7 @@
                     <!--  Botones -->
                     <div class="d-flex flex-column flex-md-row justify-content-end gap-2 mt-4">
                         <button type="button" id="btnCancelar" class="btn btn-outline-secondary">Cancelar</button>
-                        <button type="submit" class="btn btn-primary">
+                        <button type="submit" id="btnGuardarCenso" class="btn btn-primary">
                             <i class="fa-solid fa-floppy-disk me-1" aria-hidden="true"></i> Guardar cambios
                         </button>
                     </div>
@@ -259,7 +259,7 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
     <script src="js/validaciones.js"></script>
-    <script src="js/datos-ejemplo.js"></script>
+    <script src="js/api.js"></script>
     <script src="js/censo-listar.js"></script>
 </body>
 
