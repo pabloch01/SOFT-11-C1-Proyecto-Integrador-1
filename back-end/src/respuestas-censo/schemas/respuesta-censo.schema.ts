@@ -42,8 +42,8 @@ export class RespuestaCenso {
   @Prop({ type: String, enum: ESTADOS_RESPUESTA, default: 'borrador' })
   estado: string;
 
-  // Motivo con el que el técnico devuelve el formulario (RF-010)
-  @Prop({ trim: true, minlength: 20 })
+  // Motivo con el que el técnico devuelve el formulario (RF-010): de 20 a 500 caracteres
+  @Prop({ trim: true, minlength: 20, maxlength: 500 })
   motivoSubsane?: string;
 
   @Prop({ type: MongooseSchema.Types.ObjectId, ref: 'Colaborador' })

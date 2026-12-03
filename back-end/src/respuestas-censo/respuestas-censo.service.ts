@@ -13,6 +13,7 @@ import { isValidObjectId, Model, Types } from 'mongoose';
 import { RespuestaCenso, RespuestaCensoDocument } from './schemas/respuesta-censo.schema';
 import { GuardarRespuestasDto } from './dto/guardar-respuestas.dto';
 import { ListarRespuestasCensoDto } from './dto/listar-respuestas-censo.dto';
+import { DevolverRespuestaDto } from './dto/devolver-respuesta.dto';
 import { Censo } from '../censos/schemas/censo.schema';
 import { Formulario, Pregunta } from '../formularios/schemas/formulario.schema';
 import { CentroEducativo } from '../centros-educativos/schemas/centro-educativo.schema';
@@ -114,7 +115,9 @@ export class RespuestasCensoService {
       .findById(id)
       .populate('censo', 'nombre estado fechaApertura fechaCierre')
       .populate('formulario', 'nombre descripcion preguntas')
-      .populate('centroEducativo');
+      .populate('centroEducativo')
+      .populate('completadoPor', 'nombre')        // director que completó el formulario
+      .populate('revisadoPor', 'nombre');         // técnico que lo revisó
     if (!respuesta) {
       throw new NotFoundException('Formulario asignado no encontrado.');
     }
@@ -173,6 +176,52 @@ export class RespuestasCensoService {
     respuesta.completadoPor = new Types.ObjectId(usuario.sub);
     await this.guardar(respuesta);
     return this.buscarPorId(id, usuario);
+  }
+
+  // RF-010 y RF-012: el técnico devuelve el formulario con el motivo (PATCH /respuestas-censo/:id/devolver)
+  // en_revision → en_subsane
+  async devolver(id: string, { motivoSubsane }: DevolverRespuestaDto, usuario: UsuarioSesion) {
+    const respuesta = await this.prepararRevision(id, usuario);
+    respuesta.estado = 'en_subsane';
+    respuesta.motivoSubsane = motivoSubsane.trim();
+    return this.registrarRevision(respuesta, usuario);
+  }
+
+  // RF-011 y RF-012: el técnico acepta el formulario (PATCH /respuestas-censo/:id/aceptar)
+  // en_revision → aceptado
+  async aceptar(id: string, usuario: UsuarioSesion) {
+    const respuesta = await this.prepararRevision(id, usuario);
+    respuesta.estado = 'aceptado';
+    respuesta.motivoSubsane = undefined;         // ya no hay nada que corregir
+    return this.registrarRevision(respuesta, usuario);
+  }
+
+  // Revisiones comunes antes de que el técnico resuelva: existe, es de su zona,
+  // el censo no está cerrado y el formulario está en revisión
+  private async prepararRevision(id: string, usuario: UsuarioSesion) {
+    this.validarId(id);
+    const respuesta = await this.respuestaModel.findById(id);
+    if (!respuesta) {
+      throw new NotFoundException('Formulario asignado no encontrado.');
+    }
+    await this.verificarAcceso(String(respuesta.centroEducativo), usuario);
+
+    const censo = await this.censoModel.findById(respuesta.censo);
+    if (!censo || censo.estado === 'cerrado') {
+      throw new ConflictException('El censo está cerrado: ya no se pueden revisar sus formularios.');
+    }
+    if (respuesta.estado !== 'en_revision') {
+      throw new ConflictException('Solo se pueden aceptar o devolver los formularios que están en revisión.');
+    }
+    return respuesta;
+  }
+
+  // Guarda quién revisó y cuándo
+  private async registrarRevision(respuesta: RespuestaCensoDocument, usuario: UsuarioSesion) {
+    respuesta.revisadoPor = new Types.ObjectId(usuario.sub);
+    respuesta.fechaRevision = new Date();
+    await this.guardar(respuesta);
+    return this.buscarPorId(String(respuesta._id), usuario);
   }
 
   // Revisiones comunes antes de que el director cambie una respuesta:

@@ -3,6 +3,7 @@ import { Body, Controller, Get, Param, Patch, Query, UseGuards } from '@nestjs/c
 import { RespuestasCensoService } from './respuestas-censo.service';
 import { GuardarRespuestasDto } from './dto/guardar-respuestas.dto';
 import { ListarRespuestasCensoDto } from './dto/listar-respuestas-censo.dto';
+import { DevolverRespuestaDto } from './dto/devolver-respuesta.dto';
 import { JwtGuard } from '../common/guards/jwt.guard';
 import { RolesGuard } from '../common/guards/roles.guard';
 import { Roles } from '../common/decorators/roles.decorator';
@@ -36,6 +37,20 @@ export class RespuestasCensoController {
   @Roles('director')
   enviar(@Param('id') id: string, @Usuario() usuario: UsuarioSesion) {
     return this.respuestasCensoService.enviar(id, usuario);
+  }
+
+  // PATCH /respuestas-censo/:id/devolver  (RF-010 y RF-012: devolver con el motivo de subsane)
+  @Patch(':id/devolver')
+  @Roles('tecnico')
+  devolver(@Param('id') id: string, @Body() datos: DevolverRespuestaDto, @Usuario() usuario: UsuarioSesion) {
+    return this.respuestasCensoService.devolver(id, datos, usuario);
+  }
+
+  // PATCH /respuestas-censo/:id/aceptar  (RF-011 y RF-012: aceptar)
+  @Patch(':id/aceptar')
+  @Roles('tecnico')
+  aceptar(@Param('id') id: string, @Usuario() usuario: UsuarioSesion) {
+    return this.respuestasCensoService.aceptar(id, usuario);
   }
 
   // PATCH /respuestas-censo/:id  (RF-009 y RF-012: guardar avance)
