@@ -29,11 +29,10 @@ const btnCancelar = document.getElementById("btnCancelar");
 const btnGuardar = document.getElementById("btnGuardar");
 
 
-// 2. Datos (los colaboradores vienen del servidor; los centros, por ahora, de datos-ejemplo.js)
+// 2. Datos (los colaboradores y los centros vienen del servidor)
 const provincias = ["San José", "Alajuela", "Cartago", "Heredia", "Guanacaste", "Puntarenas", "Limón"];
 
-// Los centros vienen de datos-ejemplo.js para que coincidan con las demás pantallas
-const centros = centrosEjemplo;
+let centros = [];                      // se llena con GET /centros-educativos
 
 const nombresRoles = {
     tecnico: "Técnico",
@@ -51,11 +50,11 @@ let idEnEdicion = null;                // su _id de MongoDB (null = registro nue
 // 3. Utilidades
 function nombreCentro(id) {
     for (const centro of centros) {
-        if (String(centro.id) === String(id)) {
+        if (centro._id === String(id)) {
             return centro.nombre;
         }
     }
-    return "Centro no disponible";       // los centros reales llegarán con su propia colección
+    return "Centro no disponible";
 }
 
 // Texto de la columna "Provincias / centros educativos"
@@ -174,6 +173,28 @@ function mostrarMensajeTabla(texto) {
     fila.appendChild(celda);
     cuerpoTablaColaboradores.appendChild(fila);
     textoResumenColaboradores.textContent = "";
+}
+
+// Pide los centros educativos al servidor (GET /centros-educativos).
+// Se usan en las casillas del director y para mostrar sus nombres en la tabla.
+// Devuelve true si se cargaron y false si no hubo conexión o el servidor los rechazó.
+async function cargarCentros() {
+    try {
+        const respuesta = await fetch(API_URL + "/centros-educativos");
+        const resultado = await respuesta.json();
+
+        if (respuesta.ok === false) {
+            mostrarErrorServidor(resultado);
+            return false;
+        }
+
+        centros = resultado;
+        return true;
+
+    } catch (error) {
+        mostrarErrorConexion();
+        return false;
+    }
 }
 
 // Pide la lista al servidor (GET /colaboradores, con ?rol= si hay filtro).
@@ -301,10 +322,10 @@ function mostrarAsignacion(zonasMarcadas, centrosMarcados) {
         const opciones = [];
         const marcados = [];
         for (const centro of centros) {
-            opciones.push({ valor: String(centro.id), texto: centro.nombre });
+            opciones.push({ valor: centro._id, texto: centro.nombre });
         }
         for (const id of centrosMarcados) {
-            marcados.push(String(id));       // los value de los checkbox son texto
+            marcados.push(String(id));
         }
         contenedorAsignacion.appendChild(crearGrupoCasillas("grupoCentros", "Centros educativos asociados",
             "Seleccione de 1 a " + MAXIMO_CENTROS_DIRECTOR + " centros educativos que dirige esta persona.",
@@ -629,13 +650,22 @@ formColaborador.addEventListener("input", revalidar);
 formColaborador.addEventListener("change", revalidar);
 
 
-// 10. Estado inicial: se pide la lista al servidor y se muestra el primer colaborador
+// 10. Estado inicial: se piden los centros y la lista al servidor y se muestra el primer colaborador
 async function iniciar() {
-    const cargo = await cargarColaboradores();
+    // Primero los centros: la tabla los necesita para mostrar sus nombres.
+    // Si fallan, no se pide la lista (así no salen dos mensajes de error seguidos).
+    let cargo = await cargarCentros();
+    if (cargo === true) {
+        cargo = await cargarColaboradores();
+    }
+
     if (cargo === true && colaboradores.length > 0) {
         cargarColaborador(colaboradores[0], false);
     } else {
         nuevoColaborador();
+        if (cargo === false) {
+            mostrarMensajeTabla("No se pudo conectar con el servidor.");   // nuevoColaborador redibuja la tabla
+        }
     }
 }
 
