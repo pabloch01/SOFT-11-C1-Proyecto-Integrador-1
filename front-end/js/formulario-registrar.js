@@ -1,6 +1,9 @@
 // Constructor de formularios censales (RF-001, RF-002 y RF-003)
 // Permite crear un formulario desde cero o a partir de una plantilla, y agregar,
 // editar o eliminar sus preguntas con su tipo de respuesta.
+// Las preguntas se arman en pantalla; al guardar se envía el formulario completo al servidor
+// (POST /formularios). Las plantillas son los formularios que ya existen en el servidor.
+// API_URL y las funciones de sesión vienen de api.js. Solo para el administrador general.
 
 
 // 1. Selección de elementos del DOM
@@ -13,6 +16,7 @@ const selectEstadoFormulario = document.getElementById("estadoFormulario");
 const inputDescripcionFormulario = document.getElementById("descripcionFormulario");
 const grupoOfertas = document.getElementById("grupoOfertas");
 const btnCancelar = document.getElementById("btnCancelar");
+const btnGuardarFormulario = document.getElementById("btnGuardarFormulario");
 
 // Lista de preguntas
 const listaPreguntas = document.getElementById("listaPreguntas");
@@ -40,35 +44,15 @@ const nombresTipos = {
     abierta: "Descripción abierta"
 };
 
-// Plantillas de ejemplo (más adelante vendrán del servidor)
-const plantillas = {
-    matricula: {
-        nombre: "Censo Matrícula Inicial",
-        descripcion: "Instrumento para capturar el estado general de la matrícula al inicio del curso lectivo.",
-        preguntas: [
-            { texto: "¿Cuántos estudiantes están matriculados en el curso lectivo actual?", tipo: "abierta", opciones: [], obligatoria: true },
-            { texto: "¿Cuáles niveles educativos ofrece el centro?", tipo: "multiple", opciones: ["Preescolar", "I y II Ciclo", "III Ciclo"], obligatoria: true },
-            { texto: "¿El centro cuenta con acceso a internet?", tipo: "unica", opciones: ["Sí", "No"], obligatoria: true },
-            { texto: "Observaciones generales de la matrícula", tipo: "abierta", opciones: [], obligatoria: false }
-        ]
-    },
-    infraestructura: {
-        nombre: "Infraestructura Física Escolar",
-        descripcion: "Instrumento para conocer el estado de las instalaciones físicas del centro educativo.",
-        preguntas: [
-            { texto: "¿Cuál es el estado general de las aulas?", tipo: "unica", opciones: ["Bueno", "Regular", "Malo"], obligatoria: true },
-            { texto: "¿Con cuáles espacios cuenta el centro?", tipo: "multiple", opciones: ["Comedor", "Biblioteca", "Laboratorio", "Gimnasio"], obligatoria: true },
-            { texto: "Describa las condiciones de infraestructura del centro", tipo: "abierta", opciones: [], obligatoria: false }
-        ]
-    }
-};
+// Plantillas: formularios que ya existen en el servidor (se llenan con GET /formularios)
+let plantillas = [];
 
 const MINIMO_OPCIONES = 2;
 
 let preguntas = [];             // preguntas del formulario que se está construyendo
 let siguienteId = 1;            // id único para cada pregunta nueva
 let idEnEdicion = null;         // id de la pregunta que se está editando (null = ninguna)
-let plantillaActual = "";       // opción de "Crear a partir de" aplicada ("" = formulario en blanco)
+let plantillaActual = "";       // _id de la plantilla aplicada ("" = formulario en blanco)
 let nombreAutocompletado = "";  // nombre que puso la plantilla (para saber si el usuario lo cambió)
 let descripcionAutocompletada = "";
 
@@ -327,7 +311,38 @@ function limpiarFormularioPregunta() {
 
 
 // 5. Plantillas (RF-001: crear a partir de un formulario existente)
-// clave = "" significa "Formulario en blanco"
+
+// Pide la lista de formularios al servidor y la agrega al menú "Crear a partir de"
+async function cargarPlantillas() {
+    try {
+        const respuesta = await fetch(API_URL + "/formularios", { headers: crearEncabezados(false) });
+        const resultado = await respuesta.json();
+
+        if (respuesta.ok === false) {
+            mostrarErrorServidor(resultado);
+            return;
+        }
+
+        plantillas = resultado;
+
+        // Se deja solo la primera opción ("Formulario en blanco") y se agregan las plantillas
+        while (selectPlantilla.options.length > 1) {
+            selectPlantilla.remove(1);
+        }
+        for (const plantilla of plantillas) {
+            const opcion = document.createElement("option");
+            opcion.value = plantilla._id;
+            opcion.textContent = "Plantilla: " + plantilla.nombre;
+            selectPlantilla.appendChild(opcion);
+        }
+        selectPlantilla.value = plantillaActual;
+
+    } catch (error) {
+        mostrarErrorConexion();
+    }
+}
+
+// clave = "" significa "Formulario en blanco"; si no, es el _id de la plantilla
 function cargarPlantilla() {
     const clave = selectPlantilla.value;
 
@@ -357,19 +372,47 @@ function cargarPlantilla() {
     }
 }
 
-function aplicarPlantilla(clave) {
+// Pide la plantilla completa (con sus preguntas) al servidor: GET /formularios/:id
+// Devuelve el formulario, o null si no se pudo cargar.
+async function obtenerPlantilla(id) {
+    try {
+        const respuesta = await fetch(API_URL + "/formularios/" + id, { headers: crearEncabezados(false) });
+        const resultado = await respuesta.json();
+
+        if (respuesta.ok === false) {
+            mostrarErrorServidor(resultado);
+            return null;
+        }
+        return resultado;
+
+    } catch (error) {
+        mostrarErrorConexion();
+        return null;
+    }
+}
+
+async function aplicarPlantilla(clave) {
+    let plantilla = null;
+    if (clave !== "") {
+        plantilla = await obtenerPlantilla(clave);
+        if (plantilla === null) {
+            selectPlantilla.value = plantillaActual;     // se mantiene la opción anterior
+            return;
+        }
+    }
+
     preguntas = [];
     let nuevoNombre = "";
     let nuevaDescripcion = "";
 
-    if (clave !== "") {
-        const plantilla = plantillas[clave];
-
+    if (plantilla !== null) {
+        // Se copian las preguntas: el formulario nuevo no modifica la plantilla.
+        // En el servidor el campo se llama tipoRespuesta; en pantalla, tipo.
         for (const preguntaPlantilla of plantilla.preguntas) {
             preguntas.push({
                 id: siguienteId,
                 texto: preguntaPlantilla.texto,
-                tipo: preguntaPlantilla.tipo,
+                tipo: preguntaPlantilla.tipoRespuesta,
                 opciones: preguntaPlantilla.opciones.slice(),     // slice() copia el arreglo
                 obligatoria: preguntaPlantilla.obligatoria
             });
@@ -431,7 +474,39 @@ function validarFormulario() {
     return listaErrores.length === 0;
 }
 
-function guardarFormulario(evento) {
+// Ofertas educativas marcadas en el grupo de casillas
+function obtenerOfertasMarcadas() {
+    const ofertas = [];
+    const marcadas = grupoOfertas.querySelectorAll('input[type="checkbox"]:checked');
+    for (const casilla of marcadas) {
+        ofertas.push(casilla.value);
+    }
+    return ofertas;
+}
+
+// Arma los datos con los mismos nombres del DTO (CrearFormularioDto)
+function armarDatosFormulario() {
+    const preguntasParaEnviar = [];
+    for (const pregunta of preguntas) {
+        preguntasParaEnviar.push({
+            texto: pregunta.texto,
+            tipoRespuesta: pregunta.tipo,
+            opciones: pregunta.opciones,
+            obligatoria: pregunta.obligatoria
+        });
+    }
+
+    return {
+        nombre: inputNombreFormulario.value.trim(),
+        descripcion: inputDescripcionFormulario.value.trim(),
+        estado: selectEstadoFormulario.value,
+        ofertasAplicables: obtenerOfertasMarcadas(),
+        preguntas: preguntasParaEnviar
+    };
+}
+
+// Envía el formulario completo al servidor (POST /formularios)
+async function guardarFormulario(evento) {
     evento.preventDefault();
     seIntentoEnviar = true;
 
@@ -440,12 +515,32 @@ function guardarFormulario(evento) {
         return;
     }
 
-    // Más adelante, aquí se enviarán los datos al servidor con fetch
-    const nombre = inputNombreFormulario.value.trim();
-    mostrarExito("Formulario guardado", "\"" + nombre + "\" se guardó con " + preguntas.length + " pregunta(s).")
-        .then(function () {
-            reiniciarPantalla();
+    btnGuardarFormulario.disabled = true;      // evita enviar dos veces el mismo formulario
+
+    try {
+        const respuesta = await fetch(API_URL + "/formularios", {
+            method: "POST",
+            headers: crearEncabezados(true),
+            body: JSON.stringify(armarDatosFormulario())
         });
+        const resultado = await respuesta.json();
+
+        if (respuesta.ok === false) {
+            mostrarErrorServidor(resultado);
+            return;
+        }
+
+        // El mensaje usa lo que devolvió el servidor
+        await mostrarExito("Formulario guardado",
+            "\"" + resultado.nombre + "\" se guardó con " + resultado.preguntas.length + " pregunta(s).");
+        reiniciarPantalla();
+        cargarPlantillas();                    // el formulario nuevo ya sirve como plantilla
+
+    } catch (error) {
+        mostrarErrorConexion();
+    } finally {
+        btnGuardarFormulario.disabled = false;
+    }
 }
 
 function cancelarFormulario() {
@@ -492,6 +587,9 @@ selectTipoRespuesta.addEventListener("change", mostrarCampoOpciones);
 btnCancelarEdicion.addEventListener("click", limpiarFormularioPregunta);
 
 
-// 9. Estado inicial
-mostrarCampoOpciones();
-mostrarPreguntas();
+// 9. Estado inicial: solo el administrador general puede usar esta pantalla
+if (verificarSesion(["administrador_general"]) === true) {
+    mostrarCampoOpciones();
+    mostrarPreguntas();
+    cargarPlantillas();
+}

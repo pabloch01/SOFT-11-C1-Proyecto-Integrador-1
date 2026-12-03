@@ -72,7 +72,7 @@
                             </a>
                         </li>
                         <li>
-                            <a href="index.html">
+                            <a href="index.html" id="enlaceCerrarSesion">
                                 <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i> Cerrar sesión
                             </a>
                         </li>
@@ -128,8 +128,7 @@
                             <label for="plantilla" class="form-label">Crear a partir de</label>
                             <select id="plantilla" name="plantilla" class="form-select" aria-describedby="ayuda-plantilla">
                                 <option value="">Formulario en blanco</option>
-                                <option value="matricula">Plantilla: Matrícula Inicial</option>
-                                <option value="infraestructura">Plantilla: Infraestructura Física</option>
+                                <!--  Las plantillas (formularios existentes) se agregan con JS desde el servidor -->
                             </select>
                             <div class="form-text" id="ayuda-plantilla">Al elegir una plantilla se cargan sus preguntas.</div>
                         </div>
@@ -139,7 +138,7 @@
                                 Nombre del formulario <span class="obligatorio" aria-hidden="true">*</span>
                             </label>
                             <input type="text" id="nombreFormulario" name="nombreFormulario" class="form-control"
-                                placeholder="Ej. Censo Matrícula Inicial 2027" maxlength="80" required
+                                placeholder="Ej. Censo Matrícula Inicial 2027" maxlength="100" required
                                 aria-describedby="error-nombreFormulario">
                             <div class="invalid-feedback" id="error-nombreFormulario"></div>
                         </div>
@@ -161,7 +160,7 @@
                                 Descripción del formulario <span class="obligatorio" aria-hidden="true">*</span>
                             </label>
                             <textarea id="descripcionFormulario" name="descripcionFormulario" class="form-control" rows="2"
-                                maxlength="300" placeholder="Explique para qué se utiliza este formulario (mínimo 15 caracteres)"
+                                maxlength="500" placeholder="Explique para qué se utiliza este formulario (mínimo 15 caracteres)"
                                 required aria-describedby="error-descripcionFormulario"></textarea>
                             <div class="invalid-feedback" id="error-descripcionFormulario"></div>
                         </div>
@@ -271,7 +270,7 @@
                 <!--  Botones del formulario completo: el atributo form los conecta con formFormulario -->
                 <div class="d-flex flex-column flex-md-row justify-content-end gap-2">
                     <button type="button" id="btnCancelar" class="btn btn-outline-secondary">Cancelar</button>
-                    <button type="submit" form="formFormulario" class="btn btn-primary">
+                    <button type="submit" form="formFormulario" id="btnGuardarFormulario" class="btn btn-primary">
                         <i class="fa-solid fa-floppy-disk me-1" aria-hidden="true"></i> Guardar formulario
                     </button>
                 </div>
@@ -286,6 +285,7 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 
     <script src="js/validaciones.js"></script>
+    <script src="js/api.js"></script>
     <script src="js/formulario-registrar.js"></script>
 </body>
 
